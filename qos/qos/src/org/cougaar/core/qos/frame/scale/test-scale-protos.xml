@@ -1,0 +1,113 @@
+<!DOCTYPE frameset PUBLIC "-//W3C//DTD frameset" "http://www.cougaar.org/2006/frameset.dtd">
+	
+<frameset domain="testScale" frame-inheritance="single"
+	package="org.cougaar.core.qos.frame.scale" container-relation="contains"
+	index-slot="name">
+	<copyright>Copyright BBN Technologies 2006</copyright>
+	<!-- Root entity prototype -->
+	<prototypes>
+		<prototype name="thing">
+			<slot name="name" type="String" immutable="true"/>
+		</prototype>
+		
+		<!-- Root relationship prototype -->
+		<relation-prototype name="relationship" parent-prototype="thing"
+			parent-slot="name" child-prototype="thing" child-slot="name">
+			<slot name="parent-value"/>
+			<slot name="child-value"/>
+		</relation-prototype>
+		
+		<!-- FrameSet container-relation -->
+		<prototype name="contains" prototype="relationship">
+		</prototype>
+		
+		<prototype name="root" prototype="thing">
+			<slot name="rootSlotFloat" type="float" default-value="0.0f"/>
+			<slot name="rootSlotString" type="String" default-value="Zero"/>
+			<slot name="count" type="int" default-value="0" inheritable-through="prototype-only"/>
+			<slot name="avgLevel1" type="float" inheritable-through="prototype-only">
+				<aggregate-by relation="level1OnRoot" aggregator="Average" related-slot="level1SlotFloat"/>
+			</slot>
+		</prototype>
+		
+		<prototype name="level1" prototype="thing" container="root">
+			<slot name="level1SlotFloat" type="float" default-value="1.0f"/>
+			<slot name="level1SlotString" type="String" default-value="One"/>
+		</prototype>
+		
+		<prototype name="level2" prototype="thing" container="level1">
+			<slot name="level2SlotFloat" type="float" default-value="2.0f"/>
+			<slot name="level2SlotString" type="String" default-value="Two"/>
+		</prototype>
+		
+		<prototype name="level3" prototype="thing" container="level2">
+			<slot name="level3SlotFloat" type="float" default-value="3.0f"/>
+			<slot name="level3SlotString" type="String" default-value="Three"/>
+		</prototype>
+		
+		<prototype name="level4" prototype="thing" container="level3">
+			<slot name="level4SlotFloat" type="float" default-value="4.0f"/>
+			<slot name="level4SlotString" type="String" default-value="Four"/>
+		</prototype>
+		
+		<prototype name="level5" prototype="thing" container="level4">
+			<slot name="level5SlotFloat" type="float" default-value="5.0f"/>
+			<slot name="level5SlotString" type="String" default-value="Five"/>
+		</prototype>
+		
+		<prototype name="level6" prototype="thing" container="level5">
+			<slot name="level6SlotFloat" type="float" default-value="6.0f"/>
+			<slot name="level6SlotString" type="String" default-value="Six"/>
+		</prototype>
+		
+		<prototype name="antilevel1" prototype="thing" >
+		</prototype>
+		
+		<prototype name="antilevel2" prototype="thing" >
+			<slot name="level2Path" type="Integer" path="rootCount"/>
+		</prototype>
+	
+		<path name="rootCount">
+			<fork role="parent" relation="antilevel2OnAntilevel1"/>
+			<fork role="parent" relation="antilevel1OnRoot"/>
+			<slot-reference name="count"/>
+		</path>
+		
+		
+		
+		<relation-prototype name="level1OnRoot" prototype="contains"
+			parent-prototype="root" child-prototype="level1">
+		</relation-prototype>
+		
+		<relation-prototype name="level2OnLevel1" prototype="contains"
+			parent-prototype="level1" child-prototype="level2">
+		</relation-prototype>
+		
+		<relation-prototype name="level3OnLevel2" prototype="contains"
+			parent-prototype="level2" child-prototype="level3">
+		</relation-prototype>
+		
+		<relation-prototype name="level4OnLevel3" prototype="contains"
+			parent-prototype="level3" child-prototype="level4">
+		</relation-prototype>
+		
+		<relation-prototype name="level5OnLevel4" prototype="contains"
+			parent-prototype="level4" child-prototype="level5">
+		</relation-prototype>
+		
+		<relation-prototype name="level6OnLevel5" prototype="contains"
+			parent-prototype="level5" child-prototype="level6">
+		</relation-prototype>
+		
+		<relation-prototype name="antilevel1OnRoot" prototype="relationship"
+			parent-prototype="root" child-prototype="antilevel1">
+		</relation-prototype>
+		
+			
+		<relation-prototype name="antilevel2OnAntilevel1" prototype="relationship"
+			parent-prototype="antilevel1" child-prototype="antilevel2">
+		</relation-prototype>
+		
+	</prototypes>
+	
+</frameset>

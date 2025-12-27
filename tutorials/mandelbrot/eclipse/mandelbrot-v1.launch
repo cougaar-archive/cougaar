@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<launchConfiguration type="org.eclipse.jdt.launching.localJavaApplication">
+<stringAttribute key="bad_container_name" value="/hell/eclipse"/>
+<listAttribute key="org.eclipse.debug.core.MAPPED_RESOURCE_PATHS">
+<listEntry value="/bootstrap/src/org/cougaar/bootstrap/Bootstrapper.java"/>
+</listAttribute>
+<listAttribute key="org.eclipse.debug.core.MAPPED_RESOURCE_TYPES">
+<listEntry value="1"/>
+</listAttribute>
+<booleanAttribute key="org.eclipse.debug.core.appendEnvironmentVariables" value="true"/>
+<listAttribute key="org.eclipse.debug.ui.favoriteGroups">
+<listEntry value="org.eclipse.debug.ui.launchGroup.debug"/>
+<listEntry value="org.eclipse.debug.ui.launchGroup.run"/>
+</listAttribute>
+<stringAttribute key="org.eclipse.jdt.launching.MAIN_TYPE" value="org.cougaar.bootstrap.Bootstrapper"/>
+<stringAttribute key="org.eclipse.jdt.launching.PROJECT_ATTR" value="mandelbrot"/>
+<stringAttribute key="org.eclipse.jdt.launching.VM_ARGUMENTS" value="-Dorg.cougaar.society.path=${project_loc:mandelbrot}&#13;-Dorg.cougaar.runtime.path=${project_loc:mandelbrot}/run&#13;-Dorg.cougaar.society.file=${project_loc:mandelbrot}/configs/MandelbrotSociety_v1.xml&#13;-Dorg.cougaar.runtime.file=SingleNodeRuntime.xml&#13;-Dorg.cougaar.node.name=Node1&#13;-Dorg.cougaar.name.server=NameServer@localhost:8888&#13;-Dorg.cougaar.society.xsl.param.template=single_node&#13;-Dorg.cougaar.society.xsl.param.planning=true&#13;-Dorg.cougaar.core.agent.quiet=true&#13;-Dorg.cougaar.core.agent.heartbeat=false&#13;-Dorg.cougaar.core.logging.config.filename=logging.props&#13;-Dorg.cougaar.core.node.InitializationComponent=XML&#13;-Dorg.cougaar.core.domain.config.filename= &#13;-Dorg.cougaar.install.path=${project_loc:Cougaar}&#13;-Dorg.cougaar.bootstrap.application=org.cougaar.core.node.Node"/>
+<stringAttribute key="org.eclipse.jdt.launching.WORKING_DIRECTORY" value="${project_loc:hello}/run"/>
+</launchConfiguration>

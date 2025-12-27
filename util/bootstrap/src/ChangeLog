@@ -1,0 +1,25 @@
+2003-01-23  Ray Tomlinson  <RTomlinson@bbn.com>
+
+	* org/cougaar/bootstrap/Bootstrapper.java:
+	Use more reliable way of creating a file URL in the case where a
+	classpath element fails to directly specify a URL.
+
+2002-07-01  Michael Thome  <mthome@bbn.com>
+
+	* Added CheckingBootstrapper
+	A new bootstrapper which examines the jarfiles as they're loaded
+	to see if they look funny - e.g. version/tag mismatches, etc.
+	Enable with -Dorg.cougaar.bootstrap.class=org.cougaar.bootstrap.CheckingBootstrapper
+
+2002-06-10  Michael Thome  <mthome@bbn.com>
+
+	* Bootstrapper
+	Use XURLClassLoader rather than BootstrapClassLoader to avoid a
+	fragile classpath.  This means that application jars, in general,
+	must not appear on the classpath when using bootstrapper, or we
+	risk classloader namespace interaction problems.  Fixes RFE 1434
+	and BUG 1413.
+
+	Also added a system property org.cougaar.bootstrap.classloader.class 
+	to allow specification of the classloader to use without having to
+	write a new bootstrapper implementation.

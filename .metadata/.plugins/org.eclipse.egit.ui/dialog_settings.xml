@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<section name="Workbench">
+	<item value="/Users/ninja/Documents/workspace/cougaar/tutorials/.git" key="GitSelectRepositoryPage.lastRepository"/>
+	<item value="0" key="org.eclipse.egit.ui.internal.clone.GitSelectWizardPageWizardSel"/>
+	<list key="RepositorySelectionPage.UsedUris">
+		<item value="http://cougaar.org/git/webserver.git"/>
+		<item value="http://cougaar.org/git/util.git"/>
+		<item value="http://cougaar.org/git/utils.git"/>
+		<item value="http://cougaar.org/git/tutorials.git"/>
+		<item value="http://cougaar.org/git/qos.git"/>
+		<item value="http://cougaar.org/git/planning.git"/>
+		<item value="http://cougaar.org/git/mts.git"/>
+		<item value="http://cougaar.org/git/core.git"/>
+		<item value="http://cougaar.org/git/build.git"/>
+	</list>
+	<section name="GitImportWizard">
+	</section>
+</section>

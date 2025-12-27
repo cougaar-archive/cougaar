@@ -1,0 +1,75 @@
+Procedure for tagging a build using the build script.
+
+(Note - this is primarily of use for maintainers of the Cambridge
+Cougaar CVS repository and build system, but could be useful for
+others interested in using the cougaar build system for maintaining
+other java projects)
+
+Example: we'll be tagging the exact software which was shipped as
+cougaar 9.2.0.  We'll tag it with "B9_2" and we'll make it a branch. 
+
+Current policy for tag names:
+	Bx_y_z	Branch tag names (x_y_z is version x.y.z)
+	Rx_y_z	release point tag name
+	Tx_y_z	unreleased point tags
+	X*	experimental tags.
+
+1. find the date (and, if appropriate, base tag) of the version you
+want to tag with the new name.
+  - I unpacked the shipped build and looked at build.out for the date
+	to use.  You could also unpack any of the zip files and then
+	look at any of the files in Manifest/* for the value of
+	REPOSITORY_TIME and REPOSITORY_TAG (if not HEAD).
+  - for our example:
+     DATE = "5/1/2002 15:00:07"
+     BASETAG = "HEAD"
+
+2. Run the build script in tag mode.
+the build script is in build.jar:build/bin/build, or you can get it
+from the build module in the main (cougaar) cvs repository.
+You can always run "build -h" to get some help information.
+
+  - our example:
+
+    build -v -D '5/1/2002 15:00:07' -t B9_2 -b
+
+    (	-v	verbose mode
+	-D <x>	tag/build the sources as of date/time <x>
+	-t <t>	tag with name <t> rather than build.
+	-b 	Branch rather than tag )
+  - If you are branching, it is a good idea to also do a point tag
+  to make sure that you can reconstruct that build.  We'll use the
+  following:
+
+    build -v -D '5/1/2002 15:00:07' -r B9_2 -t R9_2_0
+
+    (	-r <t>	tag/build relative to the named branch instead of
+		HEAD )
+
+3. Another example:
+We have just had the 9.4 Development freeze, and need a branch for it.
+So we:
+1) Find the appropriate succesful head build, and the time of that
+build from build.out (6/17/2002 12:00:11 in this case)
+2) Do a branch, a la:
+
+   build -v -D '6/17/2002 12:00:11' -t B9_4 -b
+
+Note: This is a branch, so use the prefix 'B'. We are branching off of
+the head, so no '-r' option is necessary.
+Also note that this may take a while to run - up to 45 minutes for all
+the modules.
+3) Update the HEAD builds if necessary (less frequent) and start
+regular builds of the branch.
+4) Update core/src/org/cougaar/version.def appropriately on both the
+Branch and the HEAD.
+
+Notes:
+ - the build scripts will take a while to run - don't worry.
+ - Although the build script ought to work on windows (with cygwin),
+I've never tried it.  linux is preferred here.
+ - you can use the "-F" flag with build to force the tag if you blew
+it and made a mistake.  This turns it into a destructive operation, so
+you'd better be completely certain that you are doing things right the
+second time!
+

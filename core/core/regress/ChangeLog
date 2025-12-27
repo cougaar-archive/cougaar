@@ -1,0 +1,20 @@
+2001-09-10  Todd Wright  <twright@bbn.com>
+
+	* Regress.java:
+	Remove JNDI-based naming tests.  Left the empty
+        Regress class to support future tests.
+
+2001-09-10  Ray Tomlinson  <RTomlinson@bbn.com>
+
+	* Regress.java:
+	Add GlobTest
+
+2001-08-24  Ray Tomlinson  <RTomlinson@bbn.com>
+
+	* Regress.java:
+	Add NamingDirContextTest.
+
+2001-08-23  Ray Tomlinson  <RTomlinson@bbn.com>
+
+	* Regress.java:
+	Container for all regression tests.

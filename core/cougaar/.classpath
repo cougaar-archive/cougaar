@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<classpath>
+	<classpathentry kind="src" path="resource"/>
+	<classpathentry exported="true" kind="lib" path="/jars/lib/servlet.jar"/>
+	<classpathentry combineaccessrules="false" exported="true" kind="src" path="/bootstrap"/>
+	<classpathentry combineaccessrules="false" exported="true" kind="src" path="/core"/>
+	<classpathentry combineaccessrules="false" exported="true" kind="src" path="/mtslinks"/>
+	<classpathentry combineaccessrules="false" exported="true" kind="src" path="/mtsstd"/>
+	<classpathentry combineaccessrules="false" exported="true" kind="src" path="/planning"/>
+	<classpathentry combineaccessrules="false" exported="true" kind="src" path="/profile"/>
+	<classpathentry combineaccessrules="false" exported="true" kind="src" path="/qos"/>
+	<classpathentry combineaccessrules="false" exported="true" kind="src" path="/qrs"/>
+	<classpathentry combineaccessrules="false" exported="true" kind="src" path="/util"/>
+	<classpathentry combineaccessrules="false" exported="true" kind="src" path="/webmicro"/>
+	<classpathentry combineaccessrules="false" exported="true" kind="src" path="/webserver"/>
+	<classpathentry combineaccessrules="false" exported="true" kind="src" path="/webtomcat"/>
+	<classpathentry kind="output" path="tmp"/>
+</classpath>

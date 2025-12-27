@@ -1,0 +1,273 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN"
+"http://www.w3.org/TR/REC-html40/loose.dtd">
+<html> <head>
+<title>COUGAAR Metrics Service:  Paths</title>
+</head>
+
+<body>
+
+<h2>Metric Paths</h2>
+<p>This section discusses the structure of the Metrics Paths and
+defines common Paths. 
+
+<p> Metrics read from the 
+<a href="MetricsService.html" target="contents">MetricsService</a>
+are the values from a real-time model of the status of the Cougaar
+Society and system resources. The MetricsService allow access to
+<em>formulas</em> in the model. Formulas are relative to a <em>
+Resource Context</em>, which define instances of modeled entries and there
+relationship between each other.
+
+<p> Containment is a major relationship which is modeled. Child
+context inherit all the formulas of its parent. The useful
+containment relationship in Cougaar are
+<code>Host-&gt;Node-&gt;Agent</code>.
+For example, Agents have all the formulas of their hosts, and when
+agents moves to a new host the metrics track new hosts values.
+
+
+<h3> Path Syntax </h3>
+
+<p>A Path is a series of Contexts followed by a Formula. If there is
+more than one child Context of the same type in the parent Context, then
+the child Context is narrowed by Parameters. Each Context has a fixed
+number of parameters and parameter order is important. The Context type is used as
+the name of the context. Context and Formula names are case sensitive. For example:
+<pre><code>IpFlow(128.33.15.114,128.33.15.113):CapacityMax</code></pre>
+<p>
+The separator between Contexts and formulas is the ":" and the separator
+between parameters is the ",". But your code you should use the
+constant <code>PATH_SEPR</code> defined in interface
+<code>org.cougaar.core.qos.metrics.Constants</code>:
+<pre><code>"IpFlow(128.33.15.114,128.33.15.113)" +PATH_SEPR+ "CapacityMax"</code></pre>
+
+The following sections will use the convention of writing variable parameter fields in brackets [] for variable parameters; using ":"
+as the Path Separator; and "," as the parameter separator.
+The syntax is as follows
+<pre><code>ContextType1([parameter1],[parameter2]...):ContextType2([parameter]):Formula(parameter)</code></pre>
+<p>
+The Averaging Period are parameters for some Formulas.
+The Averaging Periods are: "10",
+"100", and "1000". This section will use the
+convention 1xxxSecAvg to represent the averaging period.
+<p>
+Also, please use the constants interface in core module
+    <code>org.cougaar.core.qos.metrics.Constants</code> whenever
+    possible. This will allow compile time detection of errors, when 
+    the Metrics Service interface inevitably changes in the future
+
+<h3> Host Context </h3>
+
+Host Contexts can be accessed at root level and take one parameter which
+is the Host address. The Host address can be IP V4 address or the
+domain name. Hosts contexts are not contained in other Contexts.
+
+<dl>
+  <dt> <b><code>Host([host Addr]):EffectiveMJips</code> </b></dt>
+  <dd> The expected per thread Millions of Java Instructions Per
+      Second. The formula takes into account the base CPU JIPS, the
+      number of CPUs, and the Load Average on the Host <p> </dd>
+
+   <dt><code><b>Host([Host Addr]):Jips</b></code></dt>
+  <dd>CPU capacity in Java Instructions Per Second. JIPS is
+	determined through a benchmark. <p></dd>
+
+  <dt><code><b>Host([Host Addr]):LoadAverage</b></code></dt>
+  <dd>CPU load average, i.e. the average number of processes that are
+	ready to run. <p> </dd>
+
+  <dt><code><b>Host([Host Addr]):Count</b></code></dt>
+  <dd> The number of CPUs in this host <p> </dd>
+
+  <dt><code><b>Host([Host Addr]):Cache</b></code></dt>
+  <dd> Size of CPU level 2 cache<p> </dd>
+
+  <dt><code><b>Host([Host Addr]):TotalMemory</b></code></dt>
+  <dd> Total Physical Memory<p> </dd>
+
+   <dt><code><b>Host([Host Addr]):FreeMemory</b></code></dt>
+   <dd> Free Physical Memory<p> </dd>
+
+  <dt><code><b>Host([Host Addr]):TcpInUse</b></code></dt>
+  <dd> TCP sockets in use<p> </dd>
+
+  <dt><code><b>Host([Host Addr]):UdpInUse</b></code></dt>
+  <dd> UDP sockets in use<p> </dd>
+
+
+</dl>
+
+<h3> Node Context </h3>
+Node Contexts can be accessed at root level and take one parameter which is the
+the Node's Message address. The Node is also contained within a Host
+Context and inherits all the Host Context's formulas.
+
+<dl>
+    <dt> <b><code>Node([Node ID]):CPULoadAvg(1xxx)</code> </b></dt>
+      
+  <dd>The average number of threads working for all component on this  Node during the
+  1xxx second Averaging Period. <p> </dd>
+
+  <dt> <b><code>Node([Node ID]):CPULoadMJips(1xxx)</code> </b></dt>
+      
+  <dd>The average MJIPS used by all the threads for all components on
+  this  Node during the
+  1xxx second Averaging Period. <p> </dd>
+
+  <dt> <b><code>Node([Node ID]):MsgIn(1xxx)</code> </b></dt>
+      
+  <dd>The average messages into all Agents on this Node during the
+  1xxx second Averaging Period. <p> </dd>
+
+  <dt> <b><code>Node([Node ID]):MsgOut(1xxx)</code> </b></dt>
+      
+  <dd>The average messages out of All Agents this Node during the
+  1xxx second Averaging Period. <p> </dd>
+
+      
+  <dt> <b><code>Node([Node ID]):BytesIn(1xxx)</code> </b></dt>
+      
+  <dd>The average number of bytes (for all messages) into all Agents
+  on this Node during the
+  1xxx second Averaging Period. <p> </dd>
+
+  <dt> <b><code>Node([Node ID]):BytesOut(1xxx)</code> </b></dt>
+      
+  <dd>The average number of bytes (for all messages) out of All Agents
+   on this Node during the 
+   1xxx second Averaging Period.
+   <p> </dd>
+
+
+  <dt> <b><code>Node([Node ID]):VMSize</code> </b></dt>
+  <dd>Size in Bytes of the Node's VM <p> </dd>
+      
+<dt> <b><code>Node([node Addr]):Destination([Agent ID]):MsgTo(1xxx)</code> </b></dt>
+  <dd> Message per second from all agents on the Node, to the
+      destination Agent <p> </dd>
+
+<dt> <b><code>Node([node Addr]):Destination([Agent ID]):MsgFrom(1xxx)</code> </b></dt>
+  <dd> Message per second to any agent on the Node, from the
+      destination Agent <p> </dd>
+  
+
+<dt> <b><code>Node([node Addr]):Destination([Agent ID]):BytesTo(1xxx)</code> </b></dt>
+  <dd> Bytes per second from all agents on the Node, to the
+      destination Agent <p> </dd>
+
+<dt> <b><code>Node([node Addr]):Destination([Agent ID]):BytesFrom(1xxx)</code> </b></dt>
+  <dd> Bytes per second to any agent on the Node, from the
+      destination Agent <p> </dd>
+
+<dt> <b><code>Node([node Addr]):Destination([Agent ID]):AgentIpAddress</code> </b></dt>
+  <dd> Ip address of destination Agent 
+      <p> </dd>
+
+<dt> <b><code>Node([node Addr]):Destination([Agent ID]):CapacityMax</code> </b></dt>
+  <dd> Maximum capacity of the network between Node and destination Agent.
+      <p> </dd>
+
+<dt> <b><code>Node([node Addr]):Destination([Agent ID]):OnSameSecureLAN</code> </b></dt>
+  <dd> True if Node and Destination are on the same secure LAN. The
+      current formula just checks if the network capacity between the
+      Node and Agent is greater than or equal to 10 Mbps.
+      <p> </dd>
+
+</dl>
+  
+
+<h3> Agent Context </h3>
+Agent Contexts can be accessed at root level and take one parameter which is the
+the Agent's Message address. The Agent Context is also contained within a Node
+Context and inherits all the Node Context's formulas. When an
+Agent moves to a new Node, the Agent Context will be moved the the
+corresponding Node, i.e. all the re-wiring is automatic, but may be
+slightly delayed due to discovery issues.
+
+<dl>
+  <dt> <b><code>Agent([Agent ID]):LastHeard</code> </b></dt>
+  <dd> Seconds since some component has heard from this agent. This
+  can be from any source such as <em>successful</em> communication, acknowledgment, or gossip.<p> </dd>
+
+  <dt> <b><code>Agent([Agent ID]):LastSpoke</code> </b></dt>
+  <dd> Seconds since some component attempted to Speak to the
+  Agent. The attempt does not have to be successful. For example, if
+  a failed  message is retied,  LastSpoke will be the time of last retry <p> </dd>
+
+  <dt> <b><code>Agent([Agent ID]):SpokeErrorTime</code> </b></dt>
+  <dd> Seconds since last error in communications. This is a large
+  number with 0.0 credibility, if no error has occurred. <p> </dd>
+
+  <dt> <b><code>Agent([Agent ID]):CPULoadAvg(1xxx)</code> </b></dt>
+      
+  <dd>The average number of threads working for this Agent during the
+  1xxx second Averaging Period. <p> </dd>
+
+  <dt> <b><code>Agent([Agent ID]):CPULoadMJips(1xxx)</code> </b></dt>
+      
+  <dd>The average MJIPS used by all the threads for this Agent during the
+  1xxx second Averaging Period. <p> </dd>
+
+  <dt> <b><code>Agent([Agent ID]):MsgIn(1xxx)</code> </b></dt>
+      
+  <dd>The average messages into this Agent during the
+  1xxx second Averaging Period. <p> </dd>
+
+  <dt> <b><code>Agent([Agent ID]):MsgOut(1xxx)</code> </b></dt>
+      
+  <dd>The average messages out of this Agent during the
+  1xxx second Averaging Period. <p> </dd>
+
+      
+  <dt> <b><code>Agent([Agent ID]):BytesIn(1xxx)</code> </b></dt>
+      
+  <dd>The average number of bytes (for all messages) into this Agent during the
+  1xxx second Averaging Period. <p> </dd>
+
+  <dt> <b><code>Agent([Agent ID]):BytesOut(1xxx)</code> </b></dt>
+      
+  <dd>The average number of bytes (for all messages) out of this Agent during the
+   1xxx second Averaging Period. <p> </dd>
+
+
+  <dt> <b><code>Agent([Agent ID]):PersistSizeLast</code> </b></dt>
+  <dd>Size in Bytes of the last persistence file for this agent <p> </dd>
+      
+
+</dl>
+
+
+<h3> IpFlow Context </h3>
+IpFlow Context can be accessed at root level and takes two parameters which is the
+ source and destination host addresses. The Host address can be the IP V4
+address or the domain name.
+
+<dl>
+  <dt> <b><code>IpFlow([SrcAddr],[DstAddr]):CapacityMax</code> </b></dt>
+  <dd> Maximum Bandwidth between two hosts<p> </dd>
+
+  <dt> <b><code>IpFlow([SrcAddr],[DstAddr]):CapacityUnused</code> </b></dt>
+  <dd> Unused Bandwidth between two hosts <p> </dd>
+
+
+</dl>
+
+
+<h3> AgentFlow Context </h3>
+AgentFlow Context can be accessed at root level and takes two
+parameters which is the source and destination agent message address. 
+<p>
+Since 11.2 the AgentFlow context is no longer used, because it added
+too many formulas to the metrics service when societies are large.
+<dl>
+  <dt><b><code>AgentFlow([SrcAddr],[DstAddr]):MsgRate(1xxx)</code></b></dt>
+
+  <dd> Messages per Second from Source Agent to Destination Agent."<p> </dd>
+      
+  <dt><b><code>AgentFlow([SrcAddr],[DstAddr]):ByteRate(1xxx)</code></b></dt>
+  <dd> Bytes per Second from Source Agent to Destination Agent.<p> </dd>
+</dl>
+
+</body>
+
+</html>

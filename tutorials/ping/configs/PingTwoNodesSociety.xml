@@ -1,0 +1,33 @@
+<?xml version='1.0'?>
+
+<!--
+Two-node "ping" society definition.
+-->
+<society>
+
+  <node name="Node1">
+
+    <!-- Agent "NameServer" will be our society-wide naming service -->
+    <agent name="NameServer">
+      <component class='org.cougaar.core.wp.server.Server'/>
+    </agent>
+
+    <agent name="A">
+      <component class="org.cougaar.demo.ping.PingSender">
+        <argument name="target" value="B"/>
+        <argument name="delayMillis" value="1000"/>
+        <argument name="verbose" value="true"/>
+      </component>
+      <component class="org.cougaar.demo.ping.PingServlet">
+        <argument name="path" value="/ping"/>
+      </component>
+    </agent>
+  </node>
+
+  <node name="Node2">
+    <agent name="B">
+      <component class="org.cougaar.demo.ping.PingReceiver"/>
+    </agent>
+  </node>
+
+</society>

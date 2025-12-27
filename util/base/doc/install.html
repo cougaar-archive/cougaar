@@ -1,0 +1,60 @@
+<html><head><title>Installing Cougaar</title></head>
+  <body>
+    <h1>Installing Cougaar</h1>
+
+    <p>
+
+    <ol>
+      <li>
+      <b>Requirements:</b><br>
+      Ensure that Java 1.6 is installed and on the system
+      path.  To download the JDK, visit <a href="http://java.sun.com/">http://java.sun.com</a>.
+      Both SDKs and JDKs for Java 1.6 are supported.
+      <p>
+      No special operating system or hardware is required.  Cougaar developers use a
+      variety of operating systems, including Linux, Windows, and Mac OSX.  SMP and
+      HyperThreading are fully supported.  
+      </li>
+      <p>
+
+      <li>
+      Create a Cougaar directory (ie "C:/Cougaar") and set a "COUGAAR_INSTALL_PATH"
+      environment variable to point to this directory.</li>
+      <p>
+      We recommend that you put COUGAAR_INSTALL_PATH/bin on your PATH environment
+      variable, for easy access to the "cougaar" startup script.</li>
+      <p>
+
+      <li>
+      Download the latest release version of Cougaar from <a
+      href="http://cougaar.org">http://cougaar.org/</a>.
+      <p>
+
+      <li>
+      Unzip the desired zip files into your COUGAAR_INSTALL_PATH.<br>
+      The following two are required:<br>
+      <ul>
+        <li><b><i>cougaar.zip</i></b>, which contains the core
+        cougaar infrastructure.</li>
+        <li><b><i>cougaar-support.zip</i></b>, which contains all
+        required 3<sup>rd</sup> party support jars.  The jar versions are
+        documented in the <a href="../sys/index.html">sys/index.html</a>.</li>
+      </ul>
+      The other zips, such as cougaar-src.zip and cougaar-api.zip, are optional.
+      <p>
+      For additional details on the zip files and their contents, see the 
+      <a href="Contents.html">Contents.html</a>.
+      </li>
+      <p>
+
+      <li>
+      You should now be able to run the "ping" application.  This will
+      verify that the Cougaar installation was successful and demonstrate a basic Cougaar
+      application.
+      <p>
+      The "Pizza Party" application is a second demonstration application that's included
+      in the Cougaar release.  It focuses on the Task/Allocation planning domain and
+      service provider discovery.</li>
+    </ol>
+  </body>
+</html>

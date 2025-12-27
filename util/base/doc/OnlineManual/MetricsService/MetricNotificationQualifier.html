@@ -1,0 +1,32 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN"
+"http://www.w3.org/TR/REC-html40/loose.dtd">
+
+<html> <head>
+<title>COUGAAR Metrics Service in a Nutshell: MetricNotificationQualifier</title>
+</head>
+
+<body>
+<h2>org.cougaar.core.qos.metrics.MetricNotificationQualifier</h2>
+
+<p>
+
+This qualifier is used to restrict the frequency of callbacks, for
+example by specifying the smallest change that should trigger one. The
+qualifier is used as part of the Metrics Service subscribeToValue()
+method, an instance is given for each subscription. In order to filter
+the notifications, the MetricsNotificationQualifier will need some
+state, such as the value of the last notification. 
+<hr>
+
+<dl>
+  <dt><code> boolean shouldNotify(Metric metric)</code></dt>
+
+  <dd>
+      Returns true iff the given metric has changed enough to
+      generate notifications to listeners.
+  </dd>
+</dl>
+
+
+
+</body> </html>

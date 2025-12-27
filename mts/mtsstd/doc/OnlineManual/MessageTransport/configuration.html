@@ -1,0 +1,45 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html> <head>
+<title>MTS Configuration</title>
+</head>
+
+<body>
+
+<h2> MTS Configuration</h2>
+
+<h5>Loading Aspects</h5>
+<p>Aspects should be loaded as a components using the insertion point</p>
+
+<pre>Node.AgentManager.Agent.MessageTransport.Aspect </pre>
+
+<h5>Loading Link Protocols</h5>
+
+<p>LinkProtocols should be loaded as components using the insertion
+point</p>
+
+<pre>Node.AgentManager.Agent.MessageTransport.Component </pre>
+
+<p>If no LinkProtocol components are loaded, RMI and Loopback will be
+    created as defaults. </p>
+
+<h4>Single-Node MTS</h4>
+
+<p> A single-node MTS implementation was created for performance
+characterization and MTS overhead computation.  It is a very
+lightweight version of the MTS whereby a single node is run without
+the overhead of costly services (naming,wp,etc.) It provides the
+developer with a stripped testcase for performance
+characterization. </p>
+
+<h5>Configuring a Single-Node MTS at Runtime</h5>
+
+<p> All that is required to run a Single-Node MTS society is to
+specify one machine with one or multiple agents, one node, and an
+argument sepcifying the desired Single-Node MTS implementation: </p>
+
+<pre> -Dorg.cougaar.society.xsl.param.mts=singlenode</pre>
+
+
+
+
+</body> </html>

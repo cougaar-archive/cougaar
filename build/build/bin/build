@@ -1,0 +1,2642 @@
+#!/usr/bin/perl
+# -*- Perl -*-
+
+# <copyright>
+#  
+#  Copyright 2001-2004 BBNT Solutions, LLC
+#  under sponsorship of the Defense Advanced Research Projects
+#  Agency (DARPA).
+# 
+#  You can redistribute this software and/or modify it under the
+#  terms of the Cougaar Open Source License as published on the
+#  Cougaar Open Source Website (www.cougaar.org).
+# 
+#  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+#  "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+#  LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+#  A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+#  OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+#  SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+#  LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+#  DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+#  THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+#  (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+#  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+#  
+# </copyright>
+
+# run a full release build
+
+# This will eventually just check things out and generate the ant scripts,
+# though it would be nice if we could do the checkouts with ant, too.  sigh.
+
+use Cwd;
+use File::Copy;
+use File::Path;
+use File::Find;
+
+$opt_file = "default.build";
+@opt_overrides;
+
+$verbose = 1;
+$pointP = 0;
+$isSigning = 1;
+$enableUnified = 0;
+
+# Prioritized list of MD5 checksum programs to try
+$md5sum1 = "/usr/bin/md5sum";
+$md5sum2 = "/sbin/md5";
+chomp($cwd = `pwd`);
+$md5sum3 = $cwd . "/build/bin/md5.pl";
+
+if ( -x  $md5sum1 ) {
+    $md5sum = $md5sum1;
+} elsif ( -x  $md5sum2 ) {
+    $md5sum = $md5sum2;
+} elsif ( -x  $md5sum3 ) {
+    $md5sum = $md5sum3;
+} else {
+    die("no md5sum program available");
+}
+
+sub parse_args {
+  while ($#ARGV>=0) {
+    $_ = shift @ARGV;
+    if ( /^-o(.+)/) {
+      push @opt_overrides, $1;
+    } elsif (/^-r/) {
+      $opt_r = shift @ARGV;
+    } elsif (/^-D/) {
+      $opt_D = shift @ARGV;
+    } elsif (/^-R/) {
+      $opt_R = shift @ARGV;
+    } elsif (/^-m/) {
+      $opt_m = shift @ARGV;
+    } elsif ( /^-(.+)/) {
+      foreach $c (split //, $1) {
+	if ($c eq "h") {
+	  usage();
+	} elsif ($c eq "v") {
+	  $verbose++;
+	} elsif ($c eq "q") {
+	  $verbose--;
+	} elsif ($c eq "n") {
+	  $pretend = 1;
+	  $verbose++;
+	} elsif ($c eq "Q") {
+	  $nodoc = 1;
+	  #$isSigning = 0;
+	} elsif ($c eq "S") {
+	  $skip = 1;
+	} elsif ($c eq "c") {
+	  $checkoutP = 1;
+	} elsif ($c eq "u") {
+	  $enableUnified = 1;
+	} elsif ($c eq "U") {
+	  $isUpdating = 1;
+	  $skip = 1;
+	} elsif ($c eq "b") {
+	  $branchP = 1;
+	} elsif ($c eq "F") {
+	  $forceP = 1;
+	} elsif ($c eq "p") {
+	  $pointP = 1;
+	} elsif ($c eq "k") {
+	  $isSigning = 0;
+	} else {
+	  usage();
+	}
+      }
+    } else {
+      $opt_file = $_;
+      usage() if ($#ARGV!=-1);
+    }
+  }
+}
+
+
+sub usage {
+  print STDERR <<EOF;
+Usage: build [options] [ReleaseDescriptionFile]
+	-S	Skip checkout, rebuild from last try
+	-c	Checkout cvs sources from head of tag rather than export from timestamp point
+	-U	Update cvs sources from previous -c invocation (implies -S)
+	-Q	Quick build (no documentation)
+	-v	be verbose
+	-q	be quiet
+	-n	show what would be done, but dont do it.  Implies -v.
+	-okey=value	set parameters on the command line
+	-D date	Specify a repository date to build/tag relative to
+	-r tag	Specify a repository tag to build/tag relative to
+	-t name	Tag (with name) instead of building (also uses -r and -D)
+	-b	When tagging, branch instead of simple tag
+	-F	When tagging, Force the tag (move the tag if it previously existed)
+	-m mod[,...]	Specify a module or modules to build instead of all.  The script
+	        will figure out the right order and all dependencies.
+        -p      Assume building from a point-tag rather than a branch (avoid use of -D)
+	-k	Dont sign any jars
+	-u	enable unified javadoc and src (also, e.g. "-ounified.enable=true")
+	-R DIR	alias for -obuild.root=DIR
+
+The default ReleaseDescriptionFile is "default.build".  If the file is not
+found as specified, it will try to check from cvs using the current CVSROOT from
+build/data/<ReleaseDescriptionFile> and use that.
+
+More parameters of the sort found in a ReleaseDescriptionFile may be places in 
+HOME/.cougaar-build-HOST.FOO.COM, HOME/.cougaar-build-HOST, or
+HOME/.cougaar-build-system-specific (searched in exactly that order, first found
+wins).
+
+For signing of jar files to work, the following parameters should be set:
+  default.keystore (defaults to sys.lib/signingCA.keystore)
+  default.keystore.storepass (required)
+  default.keystore.keypass (defaults to storepass)
+  default.keystore.alias (defaults to privileged)
+Per-module overrides are allowed (e.g. instead of default, list the module name).
+Third-party jars are signed with the "sys" module information.
+Keystore information (especially passwords) should be passed as "-o" options,
+in a non-published build driver file or as values in HOME/.cougaar-build-system-specific
+file.
+
+Examples:
+Standard verbose build of the HEAD:
+	build -v default.build
+Retroactively point-tag the repositories at a specific date:
+	build  -D '7/31/2001 10:00:11' -t V8_3_0 default.build
+Build blackjack (and all required parts):
+	build -m blackjack default.build
+
+Also, you can set things up so that cvs is not required for the build by:
+  1. unpack (on symbolic link) the cougaar source and support 
+    distributions (*-dev.zip, cougaar-support.zip) in the directory
+	/tmp/cougaar/DATE/src
+    where DATE is the build date in YYMMDDHHmmSS format.
+    For instance, "9/6/2001 20:07:26" becomes "010906200726"
+  2. run the following command:
+	build -SQv -osys.lib=/tmp/cougaar/DATE/src/sys default.build
+    the -osys.lib= specifies the location of the support libs.
+The built jars will be placed in /tmp/cougaar/DATE/lib and the product
+zip files in /tmp/cougaar/DATE/dist as usual.
+
+Note:  This script will work on Windows and Unix/Linux machines.  On windows,
+you will need to set cp.sep=; in the parameters file (or on the command line with a -o
+argument).
+
+EOF
+
+  exit(1);
+}
+
+@modules;			# list of modules to build.
+@depstack;			# stack of module dependencies being considered.
+
+%moduleDone;			# has a given module been built?
+%moduleFailed;			# map of modules which failed to build
+
+# signal handling
+sub sighandler {
+  local($sig) = @_;
+  print "Caught a SIG$sig--shutting down\n";
+  exit(0);
+}
+$SIG{INT} = \&handler;
+$SIG{QUIT} = \&handler;
+
+# lets get on with it
+
+%opts;
+parse_args();
+if (-e $opt_file) {
+  parse_config($opt_file);
+} else {
+  my($of)="/tmp/$$.build";
+  my($t) = $opt_r;
+  $t = "HEAD" if ($t eq "");
+  my($rarg);
+  $rarg = "-r $t" if (! ($t eq "HEAD"));
+  mysystem("cvs -Q co -p $rarg build/data/$opt_file>$of");
+  parse_config($of);
+  unlink($of);
+}
+
+sub mkd {
+  my($p) = @_;
+  mkdir $p, 0777 if (!$pretend);
+}
+
+use Sys::Hostname;
+
+sub maybeLoadParams {
+  my ($p) = @_;
+  if ( -e $p )  {
+    parse_config($p);
+    return 1;
+  } else {
+    return 0;
+  }
+}
+
+{
+  local($host) = hostname();
+  local($home) = $ENV{HOME};
+  local($success) = 0;
+  if ($host && -d $home) {
+    my ($shost);
+    if ($host =~ /^([^.]+)\./) {
+      $shost = $1;
+    }
+
+    $success = maybeLoadParams("$home/.cougaar-build-$host") || 
+      ($shost && maybeLoadParams("$home/.cougaar-build-$shost"));
+  }
+  maybeLoadParams("$home/.cougaar-build-system-specific") if (! $success);
+}
+
+# try to circumvent some VM problems
+#$ENV{J2SE_PREEMPTCLOSE}="1";	# see bug parade 4344135
+# might consider doing a workaround for 4466587
+# by detecting the bad cases and doing a limit call.
+
+$compiler_touse = "javac";
+addopt("javac.command", "javac");
+addopt("javac.arguments", "-J-Xmx128m -J-Xms128m");
+addopt("default.javadoc.memory", "-J-Xmx512m -J-Xms128m");
+
+#Classpath separator set from property, defaults to Unix version
+$cpsep = opt("cp.sep", ":");
+
+sub addopt {
+  my ($key, $val) = @_;
+  $opts{$key} = $val if (! exists $opts{$key});
+}
+
+$java_command = "java";
+$compiler_touse = opt("compiler",$compiler_touse);
+$java_command = opt("java.command", $java_command);
+{
+  local($foo) = opt("java");
+  if ($foo) {
+    $java_command = $foo;
+    print "Warning: java property is set, but java.command is preferred";
+  }
+}
+
+$java_home = opt("java.home");
+if (! $java_home) {
+  if ( $java_command =~ /^(.+)\/bin\/java$/ ) {
+    $java_home = $1;
+  } else {
+    open(JAVA, "which java|");
+    my $line = <JAVA>;
+    close(JAVA);
+    if ($line =~ /(.*)\/bin\/java/) {
+      $java_home = $1;
+    } else {
+      die("Cannot figure out where java is installed: set java.home to avoid problems.");
+    }
+  }
+}
+die "cannot execute $java_command in $java_home. java.home parameter incorrectly set" unless -x "$java_home/bin/$java_command";
+
+$jar_command = jdkCommand(opt("jar.command", "jar"));
+{
+  my ($foo) = opt("javadoc");
+  if ($foo) {
+    print "Warning: Using javadoc property: should use javadoc.command and javadoc.arguments instead.";
+    $javadoc_command = $foo;
+  } else {
+    $javadoc_command = jdkCommand(opt("javadoc.command", "javadoc"));
+  }
+}
+$rmic_command = jdkCommand(opt("rmic.command", "rmic"));
+$rmic_arguments = opt("rmic.arguments", "-g -v1.2");
+
+$jarsigner_command = jdkCommand(opt("jarsigner.command", "jarsigner"));
+$jarsigner_arguments = opt("jarsigner.arguments");
+
+if (opt("unified.enable") ne "") {
+  $enableUnified = ((opt("unified.enable")=="true")?1:0);
+}
+
+if ($opt_m) {
+  @modules = compute_modules($opt_m);
+  push @modules, "build" if (! member("build",@modules));
+  my $foo = join(", ", @modules);
+  print "Computed modules from $opt_m = \n\t$foo\n";
+}
+
+{
+  local($sec, $min, $hour, $mday, $mon, $yr, $wday, $yday, $isdst) = localtime;
+  $yr = $yr+1900;
+  $mon++;
+  $min="0$min" if ($min<10);
+  $sec="0$sec" if ($sec<10);
+  # default repository date
+  $rdate="$mon/$mday/$yr $hour:$min:$sec";
+  # build time for build directory name
+  $mon="0$mon" if ($mon<10);
+  $mday="0$mday" if ($mday<10);
+  $hour="0$hour" if($hour<10);
+  $yr=$yr-2000;
+  $yr="0$yr" if ($yr<10);
+  $bdate="$yr$mon$mday$hour$min$sec";
+}
+
+# repository tag for build
+if ($opt_r) {
+  $rtag = $opt_r;
+} else {
+  $rtag = opt("tag.default");
+  if (! $rtag) {
+    $rtag = "HEAD";
+  }
+}
+
+# build time
+$rdate = $opt_D if ($opt_D);
+
+# root of the build directory tree
+$build_root = opt("build.root");
+$build_root = $opt_R if ($opt_R);
+$tmp = opt("tmp", "/tmp");
+if (! $build_root) {
+  my $foo = opt("product.name");
+  die("Could not figure out build.root!\n") if (!$foo);
+  $build_root = "$tmp/$foo";
+}
+
+if ($skip) {
+  opendir D, $build_root;
+  @alldirs = grep !/^\./, readdir D;
+  closedir D;
+  @alldirs = grep /[0-9]+/, @alldirs;
+  @alldirs = sort @alldirs;
+  @alldirs = reverse @alldirs;
+
+  $bdate = $alldirs[0];
+  print STDERR "Latest = $bdate\n";
+}
+
+# absolute path of directory we are building into
+$build_dir = "$build_root/$bdate";
+
+# record start time for later measurement
+$start_time = time;
+
+
+# subdir containing all the sources
+$srcdir = opt("src.dir", "$build_dir/src");
+
+$product = opt("product.name");
+$product = "cougaar" if ($product eq "");
+
+$latest_dir = "$build_root/latest";
+
+# create the build dirs
+mkd "$build_root";
+mkd $build_dir;
+unlink "$latest_dir";
+print "linking $latest_dir to $build_root/$bdate \n" if $verbose;
+chdir($build_root);
+symlink "$bdate", "$latest_dir";
+mkd $srcdir;
+# libdir is where we store built jars
+$libdir = "$build_dir/lib";
+mkd $libdir;
+# libdir is where we store compile-time built jars
+if ($skip && -f "$libdir/tools.jar") {
+  # an incorrect tools.jar is left in latest/lib/tools.jar so remove it if we rebuild
+  unlink("$libdir/tools.jar") || print STDERR "Warning: Could not remove old $libdir/tools.jar; build might break";
+}
+
+$clibdir = "$build_dir/clib";
+mkd $clibdir;
+# distdir is where we put end products
+$distdir = "$build_dir/dist";
+mkd $distdir;
+
+# tmp directory for javadocs
+# per-module javadocs are generated beneath this directory and will be packaged up
+# at dist time
+$apidir = "$build_dir/javadoc";
+# unified will go in $apidir/doc/api
+# non-unified modules will go in $apidir/<mod>/doc/api
+if (!$nodoc) {
+  mkd $apidir;
+}
+
+chdir($distdir) || die("Couldn't chdir to $distdir");
+
+# redirect streams to file
+$errout = "$distdir/build.out";
+open(SAVEOUT, ">&STDOUT");
+open(SAVEERR, ">&STDERR");
+#open(STDOUT, ">$errout");  # direct to file
+open(STDOUT, "|tee $errout");  # tee to file
+open(STDERR, ">&STDOUT");
+select STDERR; $| = 1;		# unbuffered
+select STDOUT; $| = 1;
+
+print "Building $rtag at $rdate into $build_dir\n"  if $verbose;
+print "Output is in $errout\n" if $verbose;
+
+
+# just a copy of the enviroment variable (or maybe a command line option)
+$sysclasspath;
+@sysjars;
+$syslib;
+# skip the classpath evar and use the sys.lib param
+{
+  $syslib = opt("sys.lib");
+  if ($syslib =~ /^module:(.+)/) {
+    my($mod) = $1;
+    $syslib = "$srcdir/$mod/lib";
+    checkout_module($1, $srcdir) if (!$skip);
+  }
+  @sysjars = findbypattern($syslib, "\.(jar|zip)\$");
+  $sysclasspath = join("$cpsep", @sysjars);
+}
+
+
+# classpath, 
+$augmented_classpath = $sysclasspath;
+@rtjars;
+
+# Check out everything from CVS (handles $skip and $isUpdating correctly)
+&checkout;
+
+# build the modules
+&build;
+
+# build unified source tree
+if (! $opt_m || $nodoc) {
+  &unify;
+}
+
+# build product.zip
+&build_runtime;
+
+# build product-support.zip
+&build_3rdparty;
+
+# build standalone zips
+&build_standalone_zips;
+
+&generateProductAntRecipe($product);
+
+# do the moby source zip (requires the xml files)
+&build_moby_src;
+&build_moby_api;
+
+# add any dist extras
+&add_dist;
+
+# find and report on errors
+&find_errors();
+
+add_md5("$build_dir/dist");
+
+sign_report();
+
+# get end time and report on elapsed time
+{
+  reporttimes() if $verbose;
+  $end_time = time;
+  $delta = $end_time - $start_time;
+  $min = int ($delta/60);
+  $sec = $delta%60;
+  print "Elapsed time = $min minutes $sec seconds\n" if $verbose;
+}
+
+# this needs to be last so that the autobuild script can pick it up
+success_report();
+exit(0);
+
+#
+# the pass routines
+#
+
+sub compute_modules {
+  my ($modspec) = @_;
+  local(%done);
+  local(@acc);
+  local(@stack);
+  foreach $mod (split /\s*,\s*/, $modspec) {
+    compute_modules1($mod) if (! $done{$mod});
+  }
+  return @acc;
+}
+
+sub compute_modules1 {
+  my ($mod) = @_;
+  return if ($done{$mod});
+  if (member($mod,@stack)) {
+    die "Fatal error: dependency loop: $mod in @acc\n";
+  }
+  push @stack, $mod;
+  my ($foo) = opt("$mod.deps");
+  foreach $dep (split /\s*,\s*/, opt("$mod.deps")) {
+    if (! $done{$dep}) {
+      compute_modules1($dep);
+    }
+  }
+  pop @stack;
+  $done{$mod}=1;
+  push @acc, $mod;
+}
+
+
+# moby checkout
+sub checkout {
+  print "\nStarting checkout\n" if $verbose;
+  mkd $srcdir;
+  chdir ($srcdir) || die ("Couldn't chdir to $build_dir");
+
+  my ($time0) = time;
+
+  foreach $mod (@modules) {
+    if ($isUpdating) {
+      update_module($mod,$srcdir);
+    } elsif ($skip) {
+      print "Skipping checkout of $mod\n" if $verbose;
+    } else {
+      checkout_module($mod,$srcdir);
+    }
+    # Permit removing particular files
+    foreach $rem (split /\s*,\s*/, opt("$mod.rems")) {
+	# assume we can rm the pattern specified
+	print "Removing $mod/$rem\n";
+	mysystem("rm -rf $mod/$rem");
+    }
+  }
+
+  my ($time1) = time;
+  addtime("cvs",$time1-$time0);
+  print "Checkout complete\n" if $verbose;
+}
+
+sub checkout_module {
+  my ($mod, $dir) = @_;
+  chdir ($dir) || die ("Couldn't chdir to $build_dir");
+  print "\tchecking out $mod\n" if $verbose;
+
+  my $rep = getRepository($mod);
+  my $cvsmod = opt("$mod.module","$mod");
+  my $modpointP = $pointP;
+
+  my $tag = resolveTag($mod);
+  if ( $tag =~ /^\@(.*)/) {
+    $tag = $1;
+    $modpointP = true;
+  }
+
+  my $date = gopt($mod, "date", $opt_D);
+
+  my $arg = "";
+  $arg = "-Q";			# if ($verbose<=1);
+  my $rarg="";
+  # special case for HEAD - bogon.
+  $rarg = "-r $tag" if (! ($tag eq "HEAD"));
+  if (!$modpointP) {
+      if ($date) {
+	  $rarg .= " -D '$date'";
+      } else { 
+	  $rarg .= " -D '$rdate'"
+      }
+  }
+  my $tco = "GITCO$$";
+  # mysystem ("cvs $arg -d '$rep' export $rarg -d $mod $cvsmod");
+  if ( ($rep =~ /^:ext:cougaar.org:\/cvsroot\/(.+)$/) ) {
+      print "WARNING: old syntax for repository '$rep'\n" if $verbose;
+      mysystem ("git clone --depth 1 src.dsl.bbn.com:/git/cougaar/$1.git $tco");
+  } else {
+      mysystem ("git clone --depth 1 $rep $tco");
+  }
+  mysystem ("mv $tco/$cvsmod $mod");
+  mysystem ("rm -rf $tco")
+}
+
+sub update_module {
+  my ($mod, $dir) = @_;
+  die "Update not supported";
+  chdir ($dir) || die ("Couldn't chdir to $build_dir");
+  print "\tupdating $mod\n" if $verbose;
+
+  my $rep = getRepository($mod);
+  my $cvsmod = opt("$mod.module","$mod");
+  chdir ($mod);
+
+  my $arg = "";
+  $arg = "-Q";			# if ($verbose<=1);
+
+  mysystem("cvs $arg -d '$rep' update");
+}
+
+
+#
+# moby build of modules
+#
+
+sub build {
+  print "\nStarting building modules\n" if $verbose;
+
+  build_module("build") || die("Compile of build module failed");
+
+  foreach $mod (@modules) {
+    build_module($mod) if (! ($mod eq "build"));
+  }
+  print "Finished building modules\n" if $verbose;
+}
+
+# return a list of failed dep module or null
+sub checkDeps {
+  my ($mod) = @_;
+  return if ($moduleDone{$mod}); # don't bother to check
+  # check for loops
+  if (member($mod, @depstack)) {
+    die "Fatal Error: detected dependency loop: $mod @depstack\n";
+  }
+
+  push @depstack, $mod;		# add the current mod to the stack
+
+  my @fdeps;
+
+  # build the submodules
+  foreach $dep (split /\s*,\s*/, opt("$mod.deps")) {
+    push @fdeps, $dep if ($moduleFailed{$dep}); # a dependency failed
+    if (! $moduleDone{$dep}) {
+      build_module($dep);
+    }
+  }
+  pop @depstack;		# pop the current mod from the stack
+  return @fdeps;
+}
+
+sub build_module_javadoc {
+  my($mod) = @_;
+  return if ($nodoc);		# bail if we're not documenting
+  my @splits = &opt("$mod.split");
+  my $split_p = ($#splits >= 0);
+  # don't document split modules
+  # but: always do unified docs, even if we're going to throw them away later
+  if (! $split_p) {
+    my $mysrc = "$srcdir/$mod/src";
+    chdir "$srcdir/$mod";
+    mysystem("rm -rf $apidir/$mod/doc");	# clear out any leftovers from previous builds
+    if (-d $mysrc) {
+      mkd "$apidir/$mod";
+      mkd "$apidir/$mod/doc";
+      mkd "$apidir/$mod/doc/api";
+      javadoc($mod, $mysrc, "$apidir/$mod/doc/api");
+    }
+  }
+}
+
+sub build_module_src {
+  # $mod is the actual module (e.g. key to opt($mod))
+  # $mysrc is the src to build
+  # $jname is the name of the jarfile (without .jar) to build the sources into
+  my ($mod, $mysrc, $jname, $extrajars, $pass)= @_;
+
+  my $builtjar = 0;
+  my $tmplib = "$tmp/build-lib$$";
+
+  my $nojar = $pass;
+  my $examples_p = ($pass eq "examples");
+  my $junit_p = ($pass eq "junit");
+
+  $extrajars = "$extrajars$cpsep$syslib/junit.jar$cpsep$syslib/log4j.jar" if ($junit_p);
+
+  if (-d $mysrc) {
+    print "Compiling $jname sources:\n" if $verbose;
+    mysystem("rm -rf $tmplib");
+    mkd $tmplib;
+
+    if (compile_dir($mod, $mysrc, $tmplib, $extrajars) && (! $nojar)) {
+      print "Preparing jar for $jname\n" if $verbose;
+      chdir ($tmplib);
+      my ($foodir) = $libdir;
+      $foodir = $clibdir if (opt("$mod.compiletime"));
+      jar("$product/$jname runtime", $tmplib, $foodir, $jname, "$mysrc/manifest.mf");
+      $builtjar = 1;
+    }
+    if ($junit_p) {
+      print "Running $jname regression tests:\n" if $verbose;
+      junit($mod, $tmplib, $extrajars);
+    }
+    # clean up
+    chdir ($mysrc);
+    mysystem("rm -rf $tmplib");
+  }
+  return $builtjar;
+}
+
+sub compute_path {
+  my ($base,$type,$pext) = @_;
+  my $tmp = "$base/$type";
+  $tmp = "$tmp/$pext" if $pext;
+  return $tmp;
+}
+
+# return 1 on success
+sub build_module_main {
+  my ($mod, $mypath, $pext) = @_;
+
+  my $jname = $mod;
+  $jname = "${jname}_$pext" if $pext;
+
+  my $mysrc = &compute_path($mypath, "src", $pext);
+  my $builtjar;
+  if (-d $mysrc) {
+    my $builtjar = &build_module_src($mod,$mysrc,$jname);
+    if ($builtjar) {
+      my ($foodir) = $libdir;
+      $foodir = $clibdir if (opt("$mod.compiletime"));
+      my $extrajars = "$foodir/$jname.jar";
+
+      {
+	my $myex = &compute_path($mypath, "examples", $pext);
+	if ( -d "$myex/src") {
+	  print "Compiling $jname examples src:\n" if $verbose;
+	  &build_module_src($mod,"$myex/src","${jname}_examples",$extrajars,"examples");
+	} elsif ( -d $myex) {
+	  print "Compiling $jname examples:\n" if $verbose;
+	  &build_module_src($mod,$myex,"${jname}_examples",$extrajars,"examples");
+	}
+      }
+
+      {
+	my $mytest = &compute_path($mypath, "test", $pext);
+	if ( -d "$mytest/src") {
+	  print "Compiling $jname test src:\n" if $verbose;
+	  &build_module_src($mod,"$mytest/src","${jname}_test",$extrajars,"test");
+	} elsif ( -d $mytest) {
+	  print "Compiling $jname test:\n" if $verbose;
+	  &build_module_src($mod,$mytest,"${jname}_test",$extrajars,"test");
+	}
+      }
+
+      {
+	my $myreg = &compute_path($mypath, "regress", $pext);
+	if (-d $myreg) {
+	  print "Starting unit testing of $jname\n";
+	  &build_module_src($mod,$myreg,"${jname}_regress",$extrajars,"junit");
+	  print "Finished unit testing of $jname\n";
+	}
+      }
+
+      # sign only after doing examples and regress
+      sign_jar("$foodir/$jname.jar", $mod) if ($builtjar);
+    } else {
+      print "Error: Failed to compile $jname\n";
+    }
+
+    return $builtjar;
+  } else {
+    return 1;
+  }
+}
+
+sub build_module {
+  my ($mod) = @_;
+  return if ($moduleDone{$mod});
+
+  my @fdeps = checkDeps($mod);
+  if ($#fdeps >= 0) {
+    # ugly repetition of messages, but it avoids mixing up the logic below...
+    print "\nBuilding module $mod\n";
+    print "Error: Cannot build module $mod because of failed dependency: @fdeps.\n";
+    $moduleDone{$mod} = 1;
+    $moduleFailed{$mod} = 1;
+    print "Done building $mod\n";
+    return 0;
+  }
+
+  if (opt("${mod}.prebuilt")) {
+      print "Module $mod is prebuilt -- skipping build\n";
+      $moduleDone{$mod}=1;
+      return 1;
+  }
+
+  my $mymod = "$srcdir/$mod";
+  print "\nBuilding module $mod\n";
+  if (! (-d $mymod)) {
+    print STDERR "Warning: $mod is missing.\n";
+  }
+
+  my $mysrc = "$mymod/src";
+  my $tmplib = "$tmp/build-lib$$";
+  my $builtjar = 0;
+
+  # deal with splits properly
+  my @splits = &opt("$mod.split");
+  my $split_p = ($#splits >= 0);
+  if ($split_p) {
+    $builtjar = 1;
+    foreach $split (@splits) {
+      $builtjar = ( &build_module_main($mod, $mymod, $split) && $builtjar);
+    }
+  } else {
+    $builtjar = &build_module_main($mod,$mymod,"");
+  }
+
+  # Generate compile.jarlist variable for substitution in moduleTemplate.xml
+  # Used in compiling code
+  {
+    my @ccp = split(/$cpsep/,get_classpath($mod));
+    my @pccp;
+    my @apccp;
+    foreach $_ (@ccp) {
+      next if ($_ eq ".");	# skip cwd
+      # java.home is absolute, so it can't go in same path!
+      if (/$java_home/) {
+	  s/$java_home/\$\{java.home\}/;
+	  push @apccp, $_;
+	  next;
+      }
+      s/$libdir/\$\{target.lib\}/;
+      s/$srcdir\/$mod\/lib/\$\{local.lib\}/;
+      s/$syslib/\$\{target.sys\}/;
+      push @pccp, $_;
+    }
+    # HACK: If pccp empty, put a dummy on the list
+    if ($#pccp < 0) {
+	push @pccp, "DUMMYJAR";
+    }
+    sopt($mod, "compile.jarlist", join(",",@pccp));
+    # Is cpsep really the right separator? Will this work cross-platform?
+    sopt($mod, "compile.abs.jarlist", join("$cpsep",@apccp));
+  }
+
+  # Generate run.jarlist variable for substitution in moduleTemplate.xml
+  # Used in running unit tests
+  {
+    my @ccp = split(/$cpsep/,get_classpath($mod,1)); # Include .extras too
+    my @pccp;
+    my @apccp;
+    foreach $_ (@ccp) {
+      next if ($_ eq ".");	# skip cwd
+      # java.home is absolute, so can't go in same path!
+      if (/$java_home/) {
+	  s/$java_home/\$\{java.home\}/;
+	  push @apccp, $_;
+	  next;
+      }
+      s/$libdir/\$\{target.lib\}/;
+      s/$srcdir\/$mod\/lib/\$\{local.lib\}/;
+      s/$syslib/\$\{target.sys\}/;
+      push @pccp, $_;
+    }
+    # HACK: If pccp empty, put a dummy on the list
+    if ($#pccp < 0) {
+	push @pccp, "DUMMYJAR";
+    }
+    sopt($mod, "run.jarlist", join(",",@pccp));
+    # Is cpsep really the right separator? Will this work cross-platform?
+    sopt($mod, "run.abs.jarlist", join("$cpsep",@apccp));
+  }
+
+  if (!opt("$mod.standalone")) {
+    generateModuleAntRecipe($mod);
+  }
+
+  $moduleFailed{$mod} = !$builtjar;
+
+  print "Done building $mod\n";
+
+  build_module_javadoc($mod);	# ugly - would rather put this inside the above line
+
+  $moduleDone{$mod}=1;
+  return 1;
+}
+
+# try to find exactly the set of jars needed based on dependencies, etc
+# if second arg!=0, will include .extras
+sub get_classpath {
+  local($mod,$xp) = @_;
+
+  if ($mod eq "unified") {
+    return get_unified_classpath();
+  }
+  # previously built jars
+  my @buildjars = findbypattern($libdir, "\.jar\$");
+
+  # current module's lib jars
+  my $libpath = gopt($mod, "lib", "lib");
+  my @libjars = findbypattern("$srcdir/$mod/$libpath", "\.(jar|zip)\$");
+
+  # add tools
+  # (we've checked tools.jar into jars, eliminating this particular problem)
+  my @tooljars;
+  #put them together - module jars never take precedence
+  my @alljars = (@buildjars, @sysjars, @libjars, @tooljars);
+
+  # check the libjars carefully just in case someone is doing something stupid.
+  {
+    my @goodjars = (@buildjars, @sysjars);
+    foreach $loclib (@libjars) {
+      if ( ($loclib =~ /([^\/]+)\.(zip|jar)/) ) {
+	my $match = $1;
+	my @goods = grep /\/$1\.(zip|jar)$/, @goodjars;
+	if ($#goods>=0) {
+	  my $rc = mysystem("cmp $loclib $goods[0]");
+	  print STDERR "Warning: Module $mod specifies $match as:\n\t$loclib\nwhich is also in:\n\t@goods\n\tmodule-local version will be ignored!\n";
+	  if ($rc) {
+	    print STDERR "Warning: $loclib and $goods[0] actually differ!\n";
+	  } else {
+	    print STDERR "The good news is that the $loclib and $goods[0] are the same.\n" if $verbose;
+	  }
+	}
+      }
+    }
+  }
+
+  # fill this up with required jars
+  my @cp;
+
+  foreach $dep (split /\s*,\s*/, opt("$mod.deps")) {
+    my $jar = findjar($dep, @alljars);
+    if ($jar eq "") {
+      print "Warning: could not find $dep module for $mod\n";
+    } else {
+      push @cp, $jar;
+    }
+  }
+
+  foreach $dep (split /\s*,\s*/, opt("$mod.jars")) {
+    my $jar = findjar($dep, @alljars);
+    if ($jar eq "") {
+      print "Warning: could not find $dep jar for $mod\n";
+    } else {
+      push @cp, $jar;
+    }
+  }
+
+  if ($xp) {
+    foreach $dep (split /\s*,\s*/, opt("$mod.extras")) {
+      my $jar = findjar($dep, @alljars);
+      if ($jar eq "") {
+	print "Warning: could not find $dep runtime jar for $mod\n";
+      } else {
+	push @cp, $jar;
+      }
+    }
+  }
+
+  my @libs = (@cp, @rtjars);
+  my $cp = join("$cpsep",@libs);
+  return ".$cpsep$cp";
+}
+
+sub get_unified_classpath {
+  my %member;
+  my @cp;
+
+  # get all the module dependencies
+  foreach $m (@modules) {
+    if (isUnified($m)) {
+      foreach $c (split(/$cpsep/,get_classpath($m))) {
+	if (! ($member{$c})) {
+	  $member{$c} = 1;
+	  push @cp, $c;
+	}
+      }
+    }
+  }
+  # Now remove the unified module jars from the classpath
+  my @xcp;
+  foreach $j (@cp) {
+    if ( ($j =~ /\/([^\/]+)\.jar/) ) {
+      my ($m) = $1;		# module name
+      if (! isUnified($m)) {
+	#print STDERR "Leaving $j in unified classpath\n" if (verbose);
+	push @xcp, $j;
+      } else {
+	#print STDERR "Dropping $j from unified classpath\n" if (verbose);
+	# is a unified module - ignore it
+      }
+    } else {
+      push @xcp, $j;
+    }
+  }
+  return join("$cpsep", @xcp);
+}
+
+sub findjar {
+  local($name, @jars) = @_;
+  my $pat = ".*\/$name\.(jar|zip)\$";
+  foreach $_ (@jars) {
+    return $_ if (/$pat/);
+  }
+  "";
+}
+
+sub add_module_files {
+  local ($mysrc, $tmplib) = @_;
+  chdir $mysrc;
+  my $files = join(" ", findbypattern(".", "\.(def|gif|jpg|png|html|htm|xml|dtd|clp|jess|map)\$"));
+  if (! $files eq "") {
+    mysystem("tar cf - $files | (cd $tmplib ; tar xf -)");
+  }
+}
+
+
+# find all .def files and run the code generators on them
+sub generate_code {
+  my ($src, $cp) = @_;
+  my @defs = findbypattern($src, "\.def\$");
+  my $n = $#defs+1;
+  my $rc = 1;
+  for (@defs) {
+    $rc = rundef($_, $cp) && $rc;
+  }
+  return $rc;
+}
+
+# code generate a single .def file, returns 1 on success
+sub rundef {
+  my ($path, $cp)=@_;
+  open(DEF, "<$path");
+  local($line);
+  $line = <DEF>;
+  local($rc)= -1;
+  # if the first line is ";!generate: ..." then we'll use
+  # it to build the def.
+  if ( ($line =~ /\!generate:\s*(.*)$/) ) {
+    $command = $1;	 
+    # first word is the generator class
+    @words = split /\s/, $command;
+
+    # dirpath is the directory where the def file is
+    @dirpath = split /\//, $path;
+    pop @dirpath;
+    $dirpath = join "/",@dirpath;
+
+    # figure out the package name
+    $class = $words[0];
+    @pkgp = split /\./, $class;
+    $pkgp = join "/",@pkgp;
+
+    #print "Running $class\n" if $verbose;
+    $args = join " ", @words[1..$#words];
+    chdir($dirpath);
+    my ($dargs) = "-Drepository.tag='$rtag' -Drepository.time='$rdate'";
+    if ($skip || $checkoutP) {
+      $dargs .= " -Drepository.modified=true";
+    }
+    $rc = java("$clibdir/build.jar$cpsep$cp", "$dargs $class $args $path");
+  }
+  close(DEF);
+  return $rc;
+}
+
+# build cougaar-src.zip to replace *-dev.zip
+sub build_moby_src {
+  return unless opt("src.enable",1);
+
+  my $tmpdir = "$tmp/build-moby_src.$$";
+  mkd $tmpdir;
+  my $make_zip = 0;		# should we emit a zipfile?
+
+  foreach $mod (@modules) {
+    next unless isPublic($mod);
+
+    next if opt("$mod.standalone");
+
+    my $tmpdist = "$tmpdir/$mod";
+    mkd "$tmpdist";
+
+    chdir "$srcdir/$mod";
+
+    # figure out complex modules (like BOL)
+    if ($split_p) {
+      # install some jars in the dist package
+      my $tlib = "$tmpdist/lib";
+      mkd $tlib;
+      foreach $split (@splits) {
+        my $pjar = "$libdir/${mod}_$split.jar";
+        my $djar = "$tlib/${split}.jar";
+        if (-e $pjar) {
+          &cp($pjar,$djar);
+          $make_zip++;
+        }
+      }
+    }
+
+    # collect the right subdirectories
+    my @shipped_subdirs = ( "src", "examples", "regress", "dev" );
+    my @maybe_subdirs = @shipped_subdirs;
+    my @subdirs = ();
+    my @runtime_subdirs = opt("$mod.subdirs");
+    if (! @runtime_subdirs || $#runtime_subdirs < 0) {
+      @runtime_subdirs = ("bin", "data", "configs", "doc");
+    }
+    foreach $sub (@maybe_subdirs) {
+      if (-d "$srcdir/$mod/$sub") {
+        push @subdirs, $sub ;
+      }
+    }
+    if (-e "$srcdir/$mod/build.xml") {
+      push @subdirs, "build.xml";
+    }
+
+    my $subdirs = join(" ", @subdirs);
+    if ($subdirs) {
+      $make_zip++;		# something to emit
+      mysystem("tar cf - $subdirs | (cd $tmpdist; tar xf -)");
+    }
+    fixbats($tmpdir);
+  }
+
+  # Add the top-level ant driver
+  cp("$srcdir/build.xml", $tmpdir);
+
+  zip("Source package", $tmpdir, $distdir, "$product-src");
+
+  chdir($tmp);
+  mysystem("rm -rf $tmpdir");
+}
+
+# build cougaar-api.zip to replace *-api.zip
+sub build_moby_api {
+  return if ($nodoc) || !opt("javadoc.enable",1);
+
+  print "Building moby javadoc\n";
+
+  # $apidir is a temporary directory, a sib of distdir
+  # unified docs -> $apidir/doc/api
+  # module docs  -> $apidir/MOD/doc/api
+
+  if (!$nodoc) {
+    if ($enableUnified) {
+      my $mysrc = "$srcdir/unified/src";
+      chdir "$srcdir/unified";
+      mysystem("rm -rf $apidir/doc");	# clear out any leftovers from previous builds
+      mkd "$apidir/doc";
+      mkd "$apidir/doc/api";
+      javadoc("unified", $mysrc, "$apidir/doc/api");
+    }
+
+    # zip it up
+    my @dirs;
+    push @dirs, "doc" if $enableUnified;
+
+    foreach $mod (@modules) {
+      next if opt("$mod.standalone");
+      push @dirs, $mod if (! isUnified($mod));
+    }
+
+    zip("Javadoc package", $apidir, $distdir, "$product-api", @dirs);
+
+    # cleanup
+    chdir($tmp);
+  }
+
+  print "Done building moby javadoc\n";
+}
+
+
+#
+# build the unified tree
+#
+sub unify {
+  my $mod = "unified";
+  my $mysrc = "$srcdir/$mod/src";
+
+  print "\nBuilding unified sources\n" if $verbose;
+  mkd "$srcdir/$mod";
+  mkd "$mysrc";
+
+  foreach $m (@modules) {
+    my $standalone_p = opt("$m.standalone");
+    if ($standalone_p) {
+      print "Skipping standalone $m\n" if $verbose;
+      next;
+    }
+    print "Adding module $m sources\n" if $verbose;
+    if (isUnified($m) && opt("$mod.javadoc",1)) {
+      my $nbase = "$srcdir/$m";
+      my $nsrc = "$nbase/src";
+      chdir $nsrc;
+      mysystem("tar cf - . | (cd $mysrc ; tar xf - )");
+    }
+  }
+  print "Done building unified sources\n" if $verbose;
+}
+
+#
+# build the runtime package
+#
+sub build_runtime {
+  print "\nBuilding runtime dist\n" if $verbose;
+
+  my $tmpdir = "$tmp/runtime.$$";
+  mkd $tmpdir;
+  my $tl = "$tmpdir/lib";
+  mkd $tl;
+  my $tcl = "$tmpdir/clib";
+  mkd $tcl;
+
+  foreach $mod (@modules) {
+    # skip standalone modules
+    my $standalone_p = opt("${mod}.standalone");
+    if ($standalone_p) {
+      print "Skipping standalone $mod\n" if $verbose;
+      next;
+    }
+
+    if (opt("$mod.compiletime")) {
+      print "Adding $mod compiletime\n" if $verbose;
+      if (-e "$build_dir/clib/$mod.jar") {
+	cp("$build_dir/clib/$mod.jar", "$tcl");
+      }
+    } else {
+      print "Adding $mod runtime\n" if $verbose;
+      if (-e "$build_dir/lib/$mod.jar") {
+	cp("$build_dir/lib/$mod.jar", "$tl");
+      }
+    }
+    my $moddir = "$srcdir/$mod";
+    chdir $moddir;
+
+    my @extras = opt("$mod.runtime");
+    foreach $extra (@extras) {
+      mysystem("tar cf - $extra | (cd $tmpdir; tar xf -)");
+    }
+
+    my @runtime_subdirs = opt("$mod.subdirs");
+    if (! @runtime_subdirs || $#runtime_subdirs < 0) {
+      @runtime_subdirs = ("bin", "data", "configs", "doc");
+    }
+    foreach $rs (@runtime_subdirs) {
+      if (member($rs, @extras)) { # skip top-level bits
+	print "Skipping duplicate install of $mod/$rs\n" if $verbose;
+      } else {
+	if (-e "$moddir/$rs") {
+	  chdir "$moddir";
+	  mkd "$tmpdir/$mod";
+	  mkd "$tmpdir/$mod/$rs";
+	  mysystem("tar cf - $rs | (cd $tmpdir/$mod ; tar xf -)");
+	}
+      }
+    }
+  }
+
+  my $include_sys = !opt("sys.keep_separate", 1);
+  if ($include_sys) {
+    populate_support($tmpdir);
+  }
+
+  fixbats($tmpdir);
+
+  # filter files based on whitelists.  a good enhancement would be to most of
+  # this in the above cp/tar loop
+  my @files = undef;
+  if (opt("whitelist.enable")) {
+    @files = ();
+    foreach $mod (@modules, "jars") {
+      my @mod_files = opt("$mod.whitelist");
+      if (@mod_files) {
+        my @extras = opt("$mod.runtime");
+        foreach $mod_file (@mod_files) {
+          next if (!$include_sys && $mod_file =~ /^sys(\/.*)?$/);
+          # verify that this module contains this file?
+          push @files, $mod_file;
+        }
+      }
+    }
+    if (!@files) {
+      @files = ("no_files_placeholder");
+    }
+  }
+
+  chdir $tmpdir;
+  zip("$product runtime", $tmpdir, $distdir, $product, @files);
+  chdir $build_dir;
+  mysystem("rm -rf $tmpdir");
+  print "Done building runtime dist\n" if $verbose;
+}
+
+# build the 3rdparty zip - mostly 3rd party jars.
+sub build_3rdparty {
+  if (!opt("sys.keep_separate", 1)) {
+    return;
+  }
+
+  my %member;
+  my $mod;
+  my $tmpdir = "$tmp/runtime.$$";
+  print "\nBuilding 3rdparty dist\n" if $verbose;
+  mkd $tmpdir;
+
+  populate_support($tmpdir);
+
+  chdir $tmpdir;
+
+  my @files = undef;
+  if (opt("whitelist.enable")) {
+    @files = ();
+    foreach $mod (@modules, "jars") {
+      my @mod_files = opt("$mod.whitelist");
+      if (@mod_files) {
+        foreach $mod_file (@mod_files) {
+          next unless ($mod_file =~ /^sys(\/.*)?$/);
+          # verify that this module contains this file?
+          push @files, $mod_file;
+        }
+      }
+    }
+    if (!@files) {
+      @files = ("no_files_placeholder");
+    }
+  }
+
+  zip("$product thirdparty jars", $tmpdir, $distdir, "$product-support", @files);
+  chdir $build_dir;
+  mysystem("rm -rf $tmpdir");
+  print "Done building 3rdparty dist\n" if $verbose;
+}
+
+sub build_standalone_zips {
+  foreach $mod (@modules) {
+    build_standalone($mod) if opt("${mod}.standalone");
+  }
+}
+
+sub build_standalone {
+  my ($mod)=@_;
+
+  print "\nBuilding standalone $mod\n" if $verbose;
+
+  my $basedir = "$tmp/standalone-$mod.$$";
+  mkd $basedir;
+  my $tmpdir = "$basedir/$mod";
+  mkd $tmpdir;
+
+  if (!opt("${mod}.prebuilt")) {
+    if (-e "$build_dir/clib/$mod.jar" && opt("$mod.compiletime")) {
+      print "Adding $mod compiletime\n" if $verbose;
+      my $tcl = "$tmpdir/clib";
+      mkd $tcl;
+      cp("$build_dir/clib/$mod.jar", $tcl);
+    }
+    if (-e "$build_dir/lib/$mod.jar") {
+      print "Adding $mod runtime\n" if $verbose;
+      my $tl = "$tmpdir/lib";
+      mkd $tl;
+      cp("$build_dir/lib/$mod.jar", $tl);
+    }
+  }
+
+  my $moddir = "$srcdir/$mod";
+  chdir $moddir;
+
+  my @extras = opt("$mod.runtime");
+  if (!@extras || $#extras < 0) {
+    @extras = <* .classpath .project>;
+  }
+  foreach $extra (@extras) {
+    if (-d "$extra") {
+      mysystem("tar cf - $extra | (cd $tmpdir; tar xf -)");
+    } elsif (-f "$extra") {
+      cp("$extra", $tmpdir);
+    } 
+  }
+
+  if (!opt("${mod}.prebuilt")) {
+    if (!$nodoc && opt("javadoc.enable",1)) {
+      mkd "$tmpdir/doc";
+      chdir "$apidir/$mod";
+      mysystem("tar cf - doc | (cd $tmpdir; tar xf -)");
+    }
+  }
+
+  fixbats($tmpdir);
+
+  chdir $basedir;
+  my $std_name = opt("standalone.name", $product);
+  if (opt("${mod}.prebuilt")) {
+    zip("$mod", $basedir, $distdir, "${mod}", undef);
+  } else {
+    zip("$std_name $mod standalone", $basedir, $distdir, "${std_name}-${mod}", undef);
+  }
+  chdir $build_dir;
+  mysystem("rm -rf $basedir");
+  print "Done building standalone $mod\n" if $verbose;
+}
+
+sub populate_support {
+  my($tmpdir) = @_;
+  my $tl = "$tmpdir/sys";
+  mkd $tl;
+
+  # exclude dontships from cougaar-support.zip
+  my @dontships;
+  @dontships = opt("sys.lib.dontship");
+  my %dontship;
+  foreach $ds (@dontships) { $dontship{$ds} = 1; }
+
+  # grab the modules (checked-in) jars
+  foreach $mod (@modules) {
+    my $libpath = gopt($mod, "lib", "lib");
+    my @libjars = findbypattern("$srcdir/$mod/$libpath", "\.(jar|zip)\$");
+    my @alljars = (@sysjars, @libjars);	# prefer sysjars
+
+    my @deps = ((split /\s*,\s*/, opt("$mod.jars")),
+		(split /\s*,\s*/, opt("$mod.extras")));
+    foreach $dep (@deps) {
+      # skip dontships
+      if ($dontship{$dep}) {
+	print "Skipping $dep for module $mod\n";
+	next;
+      }
+      my $jar = findjar($dep, @alljars);
+      if (!$jar) {
+	next if ($dep eq "tools"); # skip tools (and other java standard ones, even if required)
+	my $foo = join("$cpsep",@alljars);
+	print STDERR "Warning: could not find $dep in $foo\n";
+      }
+      if ($jar && ! ($member{$dep})) {
+	$member{$dep} = 1;
+	cp($jar, $tl);
+	if ($jar =~ /\/([^\/]+\.(zip|jar))$/) {
+	  my ($tail) = $1;
+	  sign_jar("$tl/$tail", "sys");
+	}
+      }
+    }
+  }
+
+  if (-e "$syslib/index.html") {
+    cp("$syslib/index.html","$tl/index.html");
+  }
+}
+
+sub add_dist {
+  my $mod;
+  print "\nCompleting dist package\n" if $verbose;
+  foreach $mod (@modules) {
+    my $dusts = opt("$mod.dist");
+    if ($dusts) {
+      my $moddir = "$srcdir/$mod";
+      chdir $moddir;
+      my @dust = split(/\s*,\s*/, $dusts);
+      foreach $dust (@dust) {
+	my $d = $moddir;
+	my $f = $dust;
+	if ($dust =~ /(.*)\/([^\/]*)/) {
+	  $d = "$moddir/$1";
+	  $f = $2;
+	}
+	mysystem("(cd $d; tar cf - $f) | (cd $distdir; tar xf -)");
+      }
+    }
+  }
+  # add the moby ant driver
+  #copy("$srcdir/build.xml", $distdir);
+
+  print "Done adding to dist package\n" if $verbose;
+}
+
+# Get the packages to be javadoc'ed
+sub get_javadoc_packages {
+  local($mod, $src) = @_;
+  my %pmap = ();		# probably redundant
+  return %pmap if (! -d $src);
+  chdir "$src";
+  # find all the directories with packages and convert 
+  open(LIST, "find . -name '*.java' -print|") or return %pmap;
+  while (<LIST>) {
+    my $line = $_;
+    my $p = rindex($line, '/') - 2;
+    if ($p > 0) {
+      $line = substr($line, 2, $p);
+      $line =~ s/\//\./g;
+      $pmap{$line}=1;
+    }
+  }
+  close(LIST);
+  return %pmap;
+}
+
+sub javadoc {
+  local($mod, $src,$dst) = @_;
+  my %pmap = get_javadoc_packages($mod, $src);
+  my @pmapkeys = sort keys %pmap;
+
+  if ($#pmapkeys < 0) {
+    print STDERR "Skipping javadoc $mod\n" if ($verbose);
+    return;
+  }
+
+  print "\nJavadoc module $mod\n";
+  chdir $src;
+
+  #my $cp = cpWrap(get_classpath($mod)); # cpWrap not necc when using env vars
+  my $cp = get_classpath($mod);
+  $ENV{CLASSPATH} = $cp;
+  print STDERR "CLASSPATH = $ENV{CLASSPATH}\n" if ($verbose>1);
+
+  my $lineargs = "";
+  my($jdmemory) = gopt($mod, "javadoc.memory");
+  $lineargs .= " $jdmemory" if ($jdmemory);
+
+  my $argf = "$tmp/jdarg-$mod$$.txt";
+  open(ARG, ">$argf");
+
+  my($jdoptions) = gopt($mod, "javadoc.options");
+  print ARG "$jdoptions\n" if ($jdoptions);
+
+
+  if (opt("useDoclet", 1)) {
+    my(@jddoclets) = gopt($mod, "javadoc.doclets");
+    my(@jdtaglets) = gopt($mod, "javadoc.taglets");
+    if ($#jddoclets>=0) {
+      print ARG "-docletpath $clibdir/build.jar\n";
+      foreach $doclet (@jddoclets) {
+	print ARG "-doclet $doclet\n";
+      }
+    }
+    if ($#jdtaglets>=0) {
+      print ARG "-tagletpath $clibdir/build.jar\n";
+      foreach $taglet (@jdtaglets) {
+	print ARG "-taglet $taglet\n";
+      }
+    }
+  }
+  print ARG "-d $dst\n";
+  print ARG "-sourcepath .\n";
+
+  foreach $p (@pmapkeys) {
+    print ARG "$p\n";
+  }
+
+  close(ARG);
+
+  my $javadoc_arguments = gopt($mod, "javadoc.arguments");
+  $lineargs .= " $javadoc_arguments" if $javadoc_arguments;
+  my ($time0) = time;
+  mysystem("$javadoc_command $lineargs \@$argf");
+  my ($time1) = time;
+  addtime("javadoc",$time1-$time0);
+  unlink($argf);
+  undef $ENV{CLASSPATH};
+  print "Done javadoc module $mod\n";
+}
+
+# zip up a directory, adding appropriate comments, sums, etc.
+sub zip {
+  local($comment, $dir, $destdir, $destfile, @files) = @_;
+  chdir $dir;
+  my ($dest) = "$destdir/$destfile.zip";
+  add_info($destfile,$comment, $dir, $destfile);
+  my ($p) = ($#files>0)?join(" ", @files):"*";
+  mysystem("zip -qr $dest $p");
+}
+
+sub jar {
+  local($comment, $dir, $destdir, $destfile, $mf) = @_;
+  chdir $dir;
+  add_info($destfile,$comment, $dir, $destfile);
+  my ($dest) = "$destdir/$destfile.jar";
+  if (-r $mf) {
+    mysystem("$jar_command cmf $mf $dest *");
+  } else {
+    mysystem("$jar_command cf $dest *");
+  }
+}
+
+sub add_info {
+  local($name,$comment, $dir, $destfile) = @_;
+  my($mandir) = "$dir/Manifest";
+  mkd($mandir);
+  open(OUT, ">$mandir/$destfile.version");
+  print OUT "NAME=$name\n";
+  print OUT "COMMENT=$comment\n";
+  print OUT "REPOSITORY_TAG=$rtag\n";
+  print OUT "REPOSITORY_TIME=$rdate\n";
+  local($sec, $min, $hour, $mday, $mon, $yr, $wday, $yday, $isdst) = localtime;
+  $yr = $yr+1900;
+  $mon++;
+  $min="0$min" if ($min<10);
+  $sec="0$sec" if ($sec<10);
+  # default repository date
+  my $d ="$mon/$mday/$yr $hour:$min:$sec";
+  print OUT "ARCHIVE_TIME=$d\n";
+  close OUT;
+}
+
+sub add_md5 {
+  local($dir) = @_;
+  chdir($dir);
+  my @archives = findbypattern(".", "\.(jar|zip|tar|tgz)\$");
+  my @list;
+  foreach $a (@archives) {
+    $a =~ s/^\.\///;
+    push @list, $a;
+  }
+  my $list = join(" ", @list);
+  mysystem("$md5sum $list > md5sums.txt");
+}
+
+sub sign_report {
+  my ($count) = $#signed_jars + 1;
+  if ($verbose>2) {
+    if ($count>0) {
+      print "Signed the following jars: \n";
+      foreach $j (@signed_jars) {
+	print "\t$j\n";
+      }
+    } else {
+      print "Signed no jars\n";
+    }
+  } else {
+    print "Signed $count jars\n";
+  }
+}
+
+sub sign_jar {
+  my($jar, $mod) = @_;
+  if ($isSigning) {
+    my($ks)= gopt($mod, "keystore", "$syslib/signingCA.keystore");
+    my($kssp) = gopt($mod, "keystore.storepass");
+    my($kskp) = gopt($mod, "keystore.keypass", $kssp);
+    my($alias) = gopt($mod, "keystore.alias", "privileged");
+    if ($ks && $kssp && $kskp && $alias) {
+      # use system so that we don't publish the passwords in the logs
+      print STDERR "Signing $jar ($mod)\n" if ($verbose);
+      my ($atime, $mtime) = (stat($jar))[8,9];
+      system("$jarsigner_command $jarsigner_arguments -keystore $ks -storepass $kssp -keypass $kskp $jar $alias");
+      utime $atime, $mtime, $jar;
+      push @signed_jars, $jar;
+    } else {
+      #print STDERR "Warning: Not enough information to sign $jar of $mod\n";
+    }
+  }
+}
+
+#
+# here be utilities
+#
+
+sub mysystem {
+  local($command)= @_;
+
+  print STDERR "$command\n" if ($verbose>1);
+  if ($pretend) {
+    return 0;
+  }
+
+  if ($pid = fork ) {
+    # parent
+    waitpid $pid, 0;
+    local($rc)= $?;
+    # signal decoding from Perl5 manual
+    $rc &= 0xffff;
+    if ($rc != 0) {
+      $sawerror++;
+      if ($rc == 0xff00) {
+	print STDERR "Command failed: $!\n";
+	return -1;
+      } elsif ($rc > 0x80) {
+	$rc >>= 8;
+	print STDERR "Completed with exit status of $rc\n";
+	return $rc;
+      } else {
+	print STDERR "Ran with ";
+	if ($rc &  0x80) {
+	  $rc &= 0x80;
+	  print STDERR "coredump from ";
+	}
+	print STDERR "signal $rc\n";
+	return -1;
+      }
+    }
+  } elsif (defined $pid) {
+    # child
+    exec $command;
+    print STDERR "$command: $!\n";
+    exit(-1);
+  } else {
+    die "Couldn't run @_\n";
+  }
+}
+
+
+sub sub_for_findbypattern {
+   if (/^CVS$/) {
+      $File::Find::prune = 1;
+      return;
+   }
+   (($dev,$ino,$mode,$nlink,$uid,$gid) = lstat($_));
+   if (-d $_) {
+      #      if (skipP($_)) {
+      #       $File::Find::prune = 1;
+      #       return;
+      #      }
+      ;
+      } else {
+         if (-f $_ && /$pat/) {
+            push @stuff, $File::Find::name;
+         }
+      }
+}
+
+sub findbypattern {
+  local($dir, $pat) = @_;
+  local(@stuff);
+  @stuff = ();
+  # on win machines this directory sometimes has a newline...
+  $dir = trimNewLine($dir);
+  return @stuff if (! -e $dir);
+#   local($code)= sub { 
+#     if (/^CVS$/) {
+#       $File::Find::prune = 1;
+#       return;
+#     }
+#     (($dev,$ino,$mode,$nlink,$uid,$gid) = lstat($_));
+#     if (-d $_) {
+# #      if (skipP($_)) {
+# #	$File::Find::prune = 1;
+# #	return;
+# #      }
+# ;
+#     } else {
+#       if (-f $_ && /$pat/) {
+# 	push @stuff, $File::Find::name;
+#       }
+#     }
+#   };
+#   local(%ref);
+#   $ref{"wanted"}=$code;
+#   #&find(\%ref, $dir);
+  find(\&sub_for_findbypattern, $dir);
+  return @stuff;
+}
+
+
+sub sub_for_finddirs {
+   if (/^CVS$/) {
+      $File::Find::prune = 1;
+   } else {
+      if ((($dev,$ino,$mode,$nlink,$uid,$gid) = lstat($_)) && -d $_ ) {
+         push @stuff, $File::Find::name  if (!&skipP($File::Find::name));
+      } 
+   }
+} 
+
+sub finddirs {
+  local($dir) = @_;
+  local(@stuff);
+  @stuff = ();
+#   local($code)= sub { 
+#     if (/^CVS$/) {
+#       $File::Find::prune = 1;
+#     } else {
+#       if ((($dev,$ino,$mode,$nlink,$uid,$gid) = lstat($_)) && -d $_ ) {
+# 	push @stuff, $File::Find::name 	if (!&skipP($File::Find::name));
+#       }
+#     }
+#   };
+#   local(%ref);
+#   $ref{"wanted"}=$code;
+#   #&find(\%ref, $dir);
+  find(\&sub_for_finddirs, $dir);
+  @stuff;
+}
+
+#parse the input file
+sub parse_config {
+  my ($file) = @_;
+  print "Parsing build parameter file \"$file\"\n" if ($verbose);
+
+  open(STUFF,"<$file") || die("Could not open build script file '$file' for reading!\n");
+  my $count = 0;
+  my $leftover = "";
+  while(<STUFF>) {
+    chomp;
+    $count++;
+
+    s/\s*\#.*//; # drop comments immediately with leading whitespace
+    s/[\n\r]//g; # drop extra newline / returns
+
+    # incorporate previous wrapped line text
+    if (! ($leftover eq "")) {
+      $_ = "$leftover$_";
+      $leftover = "";
+    }
+
+    next if (/^\s*$/);		# empty line - handles empty comment line, too
+
+    # detect line wrap directives
+    if (/(.*)\\[\n\r]*$/) {
+      $leftover = $1;
+      next;
+    }
+
+    print STDERR "$file (line $count): unknown format\n" if (! parseopt($_));
+  }
+  close(STUFF);
+
+  foreach $_ (@opt_overrides) {
+    print STDERR "Could not parse argument '-D$_'" if (! parseopt($_));
+  }
+
+  @modules = opt("modules");
+}
+
+sub parseopt {
+  local ($_) = @_;
+  if (/\s*(\S+)\s*=\s*(.*)\s*$/) {
+    my $key = $1;
+    my $val = $2;
+    if ( exists $opts{$key} ) {
+       print "build::parseopt() warning: Overwriting existing Key:Value pair: $key:$opts{$key} with $key:$val\n" if ($verbose>1);
+    }
+    $opts{$key}=$val;
+    return 1;
+  } else {
+    return 0;
+  }
+}
+
+sub listify {
+  my ($s) = @_;
+  return split(/\s*,\s*/, $s);
+}
+
+sub opt {
+  my ($key, $default) = @_;
+  my ($value) = $opts{$key};
+  if ($value eq "") {
+    $value = $default;
+  }
+  if (wantarray) {
+    return listify($value);
+  } else {
+#      print STDERR "about to return val for $key: $value\n" if $verbose;
+    return trimNewLine($value);
+  }
+}
+
+# gopt first checks "$mod.$key" then "default.$key" for values
+sub gopt {
+  my ($mod, $key, $default) = @_;
+  my ($value) = $opts{"$mod.$key"};
+  if ($value eq "") {
+    $value = opt("default.$key", $default);
+  }
+  if (wantarray) {
+    return listify($value);
+  } else {
+    return $value;
+  }
+}
+
+sub sopt {
+  my ($mod, $key, $value) = @_;
+  my $old = gopt($mod,$key);	# scalar context!
+  if ($old eq "") {
+    $opts{"$mod.$key"}=$value;
+  }
+  else {
+    if (! ($old eq $value)) {
+      print STDERR "Skipping set of $mod.$key from $old to $value\n";
+    }
+  }
+}
+
+sub member {
+  my ($key, @list) = @_;
+  my $r = grep /^$key$/, @list;
+  return $r;
+}
+
+sub isPublic {
+  my ($mod) = @_;
+  # backward compatability
+  return 0 if (opt("$mod.internal")); # it is non-public if defined as internal.
+
+  return 1 if (opt("$mod.public"));
+  return 0 if (opt("$mod.private"));
+  return 1 if (member($mod,opt("modules.public")));
+  return 0 if (member($mod,opt("modules.private")));
+  # default value
+  return opt("default.public","1");
+}
+
+sub isUnified {
+  my ($mod) = @_;
+  return 0 if (!$enableUnified); # if unified is disabled, nothing is unified
+  # backward compatability
+  return 1 if (opt("$mod.unified"));
+
+  return member($mod,opt("modules.unified"));
+}
+
+sub sysPipe {
+  my ($command) = @_;
+  open(P, "$command|");
+  my (@lines) = <P>;
+  close(P);
+  return @lines;
+}
+
+sub find_errors {
+  print "\nSearching for errors\n" if ($verbose);
+
+  open(LOG, "<$errout");
+  open(ERR, ">$distdir/errors.out");
+  #my ($report)=sprintf "%15s %10s %10s %10s\n", "module", "errors", "warnings", "regress";
+  my (%report);
+  my (@mods);
+  my ($te)=0;			# total errors
+  my ($tw)=0;			# total warnings
+  my ($tr)=0;			# total regression failures
+  my ($mn);			# which module are we parsing?
+  my ($ec) = 0;			# current module errors detected
+  my ($wc) = 0;			# current module warnings detected
+  my ($rc) = 0;			# current module regression failures
+  my ($rct) = 0;		# current module regression tests (total)
+  my ($l) = 0;			# which line are we on?
+  my ($cl) = -1;		# up to which line should we report on?
+  my ($tf) = 0;
+  my ($mode) = "?";		# mode = "?","compile", "unit"
+  while (<LOG>) {
+    chomp;
+    if (/Javadoc module (\w*)/) {
+      $mn = $1;
+      $ec = 0; $wc = 0; $rc=0;
+      $mode = "javadoc";
+    }
+    if (/Done javadoc module (\w*)/) {
+      $report{$mn,"doc"} += $ec+$wc;
+      $mn = "";
+      $mode= "?";
+    }
+
+    if (/Building module (\w*)/) {
+      $mn = $1;
+      push @mods, $mn;
+      $ec = 0; $wc = 0; $rc=0; $rct=0;
+      $mode = "compile";
+    }
+    if (/Done building (\w+)/) {
+      if ($mn eq $1) {
+	if ($moduleFailed{$mn}) {
+	  #$mn = "($mn)";
+	  $report{$mn,"failed"}++;
+	  $tf++;
+	}
+	$wc = $wc - opt("$mn.warnings"); # only "unexpected" warnings
+	$report{$mn,"cerr"} += $ec;
+	$report{$mn,"cwar"} += $wc;
+	$report{$mn,"reg"} += $rc;
+	$report{$mn,"regt"} += $rct;
+	#$report .= sprintf "%15s %10d %10d %10d\n", $mn, $ec, $wc, $rc ; # if ($ec || $wc);
+	$te = $te+$ec;
+	$tw = $tw+$wc;
+	$tr = $tr+$rc;
+	$mn = "";
+	$mode= "?";
+      }
+    }
+
+    if (/Starting unit testing of (\w*)/) {
+      $mode = "unit";
+    }
+    if (/Finished unit testing of (\w*)/) {
+      $mode = "compile";
+    }
+    if ($mode eq "unit" && /OK \((\w*) test.*\)/) {
+      $rct+=$1;
+    }
+
+    my $nl = 0;
+    # search for CVS errors
+    if (/cvs server:/ || /export aborted/) {
+      $ec++;
+      $nl = max($nl,3);
+    }
+
+    # search for jikes warnings
+    if (/Issued (\d+) semantic warning/) {
+      if ($mode eq "compile") {
+	$wc += $1;		# incr warning count
+      } else {
+	$rc += $1;
+      }
+      #$nl = max($nl,(5 * $1));	# 5 lines per warning
+    }
+    # search for jikes errors
+    if (/Found (\d+) semantic error/) {
+      if ($mode eq "compile") {
+	$ec += $1;		# incr warning count
+      } else {
+	$rc += $1;
+      }
+      $nl = max($nl,(5 * $1));	# 5 lines per warning
+    }
+    if (/Found (\d+) syntax error/) {
+      if ($mode eq "compile") {
+	$ec += $1;		# incr warning count
+      } else {
+	$rc += $1;
+      }
+      $nl = max($nl,(8 * $1));	# 8 lines per warning
+    }
+
+    # search for javac & javadoc (in 1.3/1.4) warnings/errors
+    if (/\.java:(\d+):/) {
+      if (/warning/) {
+	$wc++;
+      } else {
+	if ($mode eq "compile") {
+	  $ec++;
+	  $nl = max($nl,5);
+	} else {
+	  $rc++;
+	}
+      }
+    }
+    if (/^Note: /) {		# dep warnings
+      if (/Recompile with / ||
+	  /Some input files/ ) {
+	#ignore - not really specific enough to count
+      } else {
+	$wc++;
+	#$nl = max($nl,1);
+      }
+    }
+
+    # catch junit errors
+    if (/^There was (\d+) error/) {
+      $rc++;
+      #$nl = max($nl,4);
+    }
+
+    # search for build errors/warnings
+    if (/^Warning:/) {
+      if ($mode eq "compile") {
+	$wc++;
+      } else {
+	$rc++;
+      }
+      #$nl = max($nl,1);
+    }
+
+    # search for build errors/warnings
+    if (/^Error:/) {
+      if ($mode eq "compile") {
+	$ec++;
+	$nl = max($nl,1);
+      } else {
+	$rc++;
+      }
+    }
+
+    # do we need to advance the context pointer?
+    my($x) = $l+$nl;
+    $cl = $x if ($cl<$x);
+
+    # copy the line to err if needed
+    print ERR "$_\n" if ($l<$cl);
+    $l++;
+  }
+  close(LOG);
+
+  my ($rstr)=sprintf "%20s %10s %10s %10s %10s\n", "MODULE", "ERRORS", "WARNINGS", "REGRESS", "JAVADOC";
+  my ($tcerr,$tcwar,$treg,$tregt,$tdoc);
+  foreach $m (sort @mods) {
+    my($n)= $m;
+    if ($report{$m,"failed"}) { $n = "($n)"; }
+    my ($mcerr)=$report{$m,"cerr"}+0;
+    my ($mcwar)=$report{$m,"cwar"}+0;
+    my ($mreg) =$report{$m,"reg"} +0;
+    my ($mregt) =$report{$m,"regt"} +0;
+    my ($mdoc) =$report{$m,"doc"} +0;
+    $rstr .= sprintf "%20s %10s %10s %10s %10s\n", $n, $mcerr,$mcwar,"$mreg/$mregt",$mdoc;
+    $tcerr += $mcerr;
+    $tcwar += $mcwar;
+    $treg  += $mreg;
+    $tregt += $mregt;
+    $tdoc  += $mdoc;
+  }
+
+  $rstr .= sprintf "%20s %10s %10s %10s %10s\n", "TOTALS ", $tcerr,$tcwar,"$treg/$tregt",$tdoc;
+  if ($tf>0) {
+    $rstr .= sprintf "%20s %10d\n", "FAILURES ", $tf;
+  }
+  print ERR $rstr if ($te>0 || $tw>0);
+  print STDERR $rstr;
+  close(ERR);
+}
+
+sub max {
+  my($x,$y) = @_;
+  ($x>$y)?$x:$y;
+}
+
+
+sub getRepository {
+  my($mod) = @_;
+
+  my $rept = opt("$mod.repository");
+  if (!$rept) {
+    $rept = opt("repository.default");
+    $rept = "cougaar" if (!$rept);
+  }
+
+  if ($rept =~ /\//) {
+    return $rept;
+  } else {
+    my $repb = opt("repository.base");
+    # if repository.base isn't set, get it from CVSROOT which should be set to
+    # something like "/cvs/alp/cougaar"
+    if (! $repb) {
+      $repb = $ENV{'CVSROOT'};
+      if ($repb) {
+	$repb =~ s/\/[^\/]+$/\//;
+      } else {
+	die("Couldn't figure out repository.base!\n");
+      }
+    }
+    return "$repb$rept";
+  }
+}
+
+sub junit {
+  my ($mod, $classdir, $extrajars) = @_;
+  my $cp = get_classpath($mod,1); # get runtime jars, too
+  if ($extrajars) {
+    $cp = "$extrajars$cpsep$cp";
+  }
+  my $syslib = $syslib;
+  if (-e "$syslib/junit.jar") {
+    $cp = "$cp$cpsep$syslib/junit.jar";
+  } else {
+    print "Error: cannot find junit.jar in sys.lib: regress($mod) will probably fail.\n";
+  }
+
+  # prefer the all-module regression test pattern
+  if (-e "$classdir/Regress.class") {
+    java("$classdir$cpsep$cp","junit.textui.TestRunner Regress");
+  } else {
+    # TIC regression test pattern
+    @tests = findbypattern($classdir, "Test\.class\$");
+    if ($#tests>-1) {
+      foreach $test (@tests) {
+	if ( ($test =~ /(.*Test).class$/) ) {
+	  my ($c) = $1;
+	  $c =~ s/^$classdir\///;	# trim off the head
+	  $c =~ s/\//\./g;	# make the path a class
+	  #print "Hacking $test to $c:\n";
+	  java("$classdir$cpsep$cp","junit.textui.TestRunner $c");
+	}
+      }
+    } else {
+      print "Warning: Module $mod has a regress directory, but couldn't find Regress.class or *Test.class\n";
+    }
+  }
+}
+
+sub compile_dir {
+  my ($mod, $from, $to, $extrajars) = @_;
+
+  return 0 unless -d $from;   # src exists
+
+  print "Compiling $from\n" if $verbose;
+
+  my $cp = get_classpath($mod);
+  if ($extrajars) {
+    $cp = "$extrajars$cpsep$cp";
+  }
+
+  # run code generators
+  my $grc = generate_code($from, $cp);
+  # compile sources
+  chdir $from;
+  my $tmpfile = "$tmp/build.$$";
+  mysystem("find . -name '*.java' -print>$tmpfile");
+  my $cok = $grc;
+  if (-s $tmpfile) {
+    $cok = javac($mod, $cp, "-d $to \@$tmpfile") && $cok;
+  } else {
+    print "Warning: Module $mod $from does not seem to actually have any sources to compile\n";
+  }
+  unlink($tmpfile);
+
+  # search for files/classes to rmic
+  my @rmicfl;
+  if ($cok) {
+    my(@rmicfiles)=sysPipe("find . -name '*Impl.java' -exec grep -l 'UnicastRemoteObject' {} \\;");
+    my(@morefiles)=sysPipe("find . -name '*.java' -exec grep -l 'RMIC GENERATION REQUIRED' {} \\;");
+    push @rmicfiles, @morefiles;
+    if ($#rmicfiles>=0) {
+      foreach $rf (@rmicfiles) {
+        chomp $rf;
+        if ( ($rf =~ /\.\/(.*)/) ) {
+          push @rmicfl, $1;
+        }
+        $rf =~ /\.\/(.*)\.java/;
+        $rf=$1;
+        $rf =~ s/\//\./g;
+        rmic($mod, "$to$cpsep$cp", "-d $to $rf");
+      }
+    }
+  }
+
+  sopt($mod,"rmifiles.list", join (",",@rmicfl));
+
+  # copy non-java "sources" to tmplib
+  add_module_files($from, $to);
+  return $cok;
+}
+
+sub javac {
+  my ($mod, $cp, $args) = @_;
+  my ($time0) = time;
+  my $jc = compiler_command($mod);
+  #$cp = &cpWrap($cp); # Not apparently necessary when using env vars
+  $ENV{CLASSPATH}="$cp";
+  print STDERR "CLASSPATH = $ENV{CLASSPATH}\n" if ($verbose>1);
+  my ($result) = mysystem("$jc $args");
+  undef $ENV{CLASSPATH};
+  my ($time1) = time;
+  addtime("compile",$time1-$time0);
+  return ($result == 0);
+}
+
+sub java {
+  my ($cp, $args) = @_;
+  my ($time0) = time;
+  #$cp = &cpWrap($cp); # Not apparently necessary when using env vars
+  my ($j) = jdkCommand($java_command);
+  $ENV{CLASSPATH}="$cp";
+  print STDERR "CLASSPATH = $ENV{CLASSPATH}\n" if ($verbose>1);
+  my ($result) = mysystem("$j $args");
+  undef $ENV{CLASSPATH};
+  my ($time1) = time;
+  addtime("codegen",$time1-$time0);
+  return ($result == 0);
+}
+
+sub rmic {
+  my ($mod, $cp, $args) = @_;
+  my ($time0) = time;
+  #$cp = &cpWrap($cp); # Not apparently necessary when using env vars
+  $ENV{CLASSPATH}="$cp";
+  print STDERR "CLASSPATH = $ENV{CLASSPATH}\n" if ($verbose>1);
+  my ($result) = mysystem("$rmic_command $rmic_arguments $args");
+  undef $ENV{CLASSPATH};
+  my ($time1) = time;
+  addtime("rmic",$time1-$time0);
+  return ($result == 0);
+}
+
+
+sub compiler_command {
+  my ($mod) = @_;
+  my $jco = opt("$mod.compiler", "$compiler_touse");
+  my $jc = opt("$jco.command");
+
+  my $pedantic = opt("$mod.compiler.pedantic") || opt("compiler.pedantic");
+  my $debug = opt("$mod.compiler.debug") || opt("compiler.debug");
+  my $deprecation = opt("$mod.compiler.deprecation") || opt("compiler.deprecation");
+  my $optimize = opt("$mod.compiler.optimize") || opt("compiler.optimize");
+  my $args = opt("$mod.$jco.arguments") || opt("$jco.arguments");
+
+  # option to add "-source 5" to javac command line to force compiling
+  # as java language version 5.  Does not help compiling cougaar 12.4+
+  # because of JDBC interface changes.
+  my $source5 = opt("$mod.compiler.source5") || opt("compiler.source5");
+
+  my $command = jdkCommand($jc);
+  $command .= " -g" if ($debug);
+  $command .= " -deprecation" if ($deprecation);
+  $command .= " -O" if ($optimize);
+  $command .= " -source 5" if ($source5);
+  $command .= " $args" if ($args ne "");
+
+  return $command;
+}
+
+
+# Win machines sometimes add newline/returns
+sub trimNewLine {
+    my ($str) = @_;
+    $str =~ s/[\n\r]*//g;
+    return $str;
+}
+
+# Quote classpath on win platforms
+sub cpWrap {
+    my ($cp) = @_;
+    if ($cpsep eq ";") {
+	$cp = "\"$cp\"" unless ($cp =~ /^\".*\"$/);
+    }
+    return $cp;
+}
+
+sub jdkCommand {
+  my ($cmd) = @_;
+
+  return $cmd if (absPath($cmd));
+
+  # try javahome/bin
+  my ($c) = "$java_home/bin/$cmd";
+  return $c if (-x $c);
+  return $cmd;			# hope for the best
+}
+
+sub absPath {
+  my ($arg) = @_;
+  return ($arg =~ /^\//);
+}
+sub cp {
+  my($f, $t) = @_;
+  return mysystem("cp -p $f $t");
+}
+
+sub warnonce {
+  my($k, $w) = @_;
+  if (! $once{$k}) {
+    $once{$k}=1;
+    print STDERR "Warning: $w\n";
+  }
+}
+
+sub addtime {
+  my ($k, $sec) = @_;
+  $timers{$k} += $sec;
+}
+
+sub gettime {
+  my ($k) = @_;
+  $timers{$k};
+}
+
+sub reporttimes {
+  print "Aggregate pass times (in seconds):\n";
+  foreach $key (sort keys %timers) {
+    print "\t$key\t$timers{$key}\n";
+  }
+}
+
+sub success_report {
+  my($success) = 1;
+  foreach $m ( %moduleFailed ) {
+    if ($moduleFailed{$m}) {
+      $success = 0;
+      break;
+    }
+  }
+
+  my ($ss) = $success?"SUCCEEDED":"FAILED";
+  print "Build $product $ss\n";
+}
+
+# fix up any .bat files found in the specified directory by
+# making certain lines are ended with CRLFs
+sub fixbats {
+  my ($dir) = @_;
+  my @bats = findbypattern($dir, "(?i)\.bat\$");
+  my ($nbats) = 1+$#bats;
+  if ($nbats>0) {
+    print "Fixing CRLFs in $nbats .bat files\n" if $verbose;
+    foreach $ding (@bats) {
+      fixbat($ding);
+    }
+  }
+}
+
+# fix up a single .bat file
+sub fixbat {
+  my ($bat) = @_;
+  my ($tmp) = "/tmp/dingbat.$$";
+  #print "Fixing CRLFs in $bat\n" if $verbose;
+
+  cp($bat, $tmp);
+
+  return if ($pretend);
+
+  my ($atime, $mtime) = (stat($bat))[8,9];
+
+  open(I, "<$tmp");
+  open(O, ">$bat");
+  while(<I>) {
+    s/[\r\n]*$//;
+    print O "$_\r\n";
+  }
+  close(O);
+  close(I);
+  unlink($tmp);
+
+  utime $atime, $mtime, $bat;
+}
+
+# generate the ANT recipe for a module
+sub generateModuleAntRecipe {
+  my ($mod) = @_;
+
+  print "Generating Ant recipe for $mod\n" if $verbose;
+
+  sopt($mod, "Name", $mod);
+  sopt($mod, "PrettyName", $mod); # build file can override.
+  # Get the Javadoc packages set up now...
+  {
+    my %pmap = get_javadoc_packages($mod, "$srcdir/$mod/src");
+    my $jdpkgs = join(",", sort keys %pmap);
+    if (gopt($mod, "javadoc.packages") eq "") {
+      sopt($mod,"javadoc.packages", $jdpkgs);
+    } else {
+      print STDERR "\nDeclining to overwrite javadoc.packages for $mod\n";
+    }
+  }
+  sopt($mod, "install.dir", opt("$mod.compiletime")?"clib":"lib");
+
+  my $template = "$srcdir/build/data/moduleTemplate.xml";
+  my $recipe = "$srcdir/$mod/build.xml";
+  my $backup = "";
+  if (-e $recipe) {
+    $backup = "$srcdir/$mod/build.bak";
+    unlink $backup;
+    rename $recipe, $backup;
+  }
+
+  open(I, "<$template");
+  open(O, ">$recipe");
+  my ($began) = 0;
+  while (<I>) {
+    if (/%\{BEGIN\}/) {
+      $began++;
+    } else {
+      if ($began) {
+	my ($old)=$_;
+	# perl is cooler than, well....
+	s/%\{([^\}]+)\}/gopt($mod,$1)/ge;
+	print O "$_";
+      }
+    }
+  }
+  close(O);
+  close(I);
+
+  # check to see if the build.xml changed - if it was checked in, then
+  # we want to warn that the old (checked-in) version is stale.
+  if ($backup ne "") {
+    my $rc = mysystem("diff -q $backup $recipe");
+    if ($rc) {
+      print STDERR "Warning: Old version of $recipe is stale.\n";
+    }
+  }
+}
+
+sub generateProductAntRecipe {
+  my ($product) = @_;
+  print "Generating master Ant recipe for $product\n" if $verbose;
+  my ($prod)= "product";
+
+  sopt($prod, "Name", $product);
+  sopt($prod, "PrettyName", $product); # build file can override.
+
+  my (@allmods);
+  my ($mod);
+  foreach $mod (@modules) {
+    push @allmods, $mod if (! opt("$mod.noant",0));
+  }
+  my ($allmods) = join ",",@allmods;
+
+  foreach $pass (split /\s*,\s*/, "build,compile,install,test,clean") {
+    sopt($prod, "$pass.depends", joinopt($pass, split /\s*,\s*/, $allmods));
+  }
+
+  my $template = "$srcdir/build/data/productTemplate.xml";
+  my $recipe = "$srcdir/build.xml";
+  my $backup = "";
+  if (-e $recipe) {
+    $backup = "$srcdir/build.bak";
+    unlink $backup;
+    rename $recipe, $backup;
+  }
+
+  open(I, "<$template");
+  open(O, ">$recipe");
+  my ($began) = 0;
+  my ($inmod) = 0;
+  my @modlines;
+
+  while (<I>) {
+    if (/%\{BEGIN\}/) {
+      $began++;
+    } else {
+      if ($began) {
+	if (/MODULE_START/) {
+	  $inmod=1;
+	} elsif (/MODULE_END/) {
+	  $inmod=0;
+	  # @modlines has the per-module hackery
+	  foreach $mod (@modules) {
+	    next if (opt("$mod.noant",0));
+	    my ($modspec);
+	    $modspec = opt("$mod.deps");
+	    my (@modspecs);
+	    @modspecs = split /\s*,\s*/, $modspec;
+
+	    # add build as first dependency for all (built) modules
+	    if ($mod ne "build") {
+	      unshift @modspecs, "build";
+	    }
+
+	    my ($modjars,$modext);
+	    $modjars = opt("$mod.jars");
+	    $modext = opt("$mod.extras");
+	    if ($modjars ne "" || $modext ne "") {
+	      unshift @modspecs, "jars";
+	    }
+	    foreach $pass (split /\s*,\s*/, "build,compile,install,test") {
+	      sopt($mod, "$pass.depends", joinopt($pass,@modspecs));
+	    }
+
+	    #debug
+	    #$modspec = join ",", @modspecs;
+	    #print "mod=$mod: deps=$modspec\n";
+	    #debug
+
+	    sopt($mod, "Name", $mod);
+	    sopt($mod, "PrettyName", $mod); # build file can override.
+
+	    foreach $mlc (@modlines) {
+	      my($ml) = $mlc;
+	      $ml =~ s/%\{MODULE\}/$mod/g;
+	      $ml =~ s/%\{([^\}]+)\}/gopt($mod,$1)/ge;
+	      print O "$ml";
+	    }
+	  }
+	} else {
+	  if ($inmod) {
+	    push @modlines, $_;
+	  } else {
+	    # perl is cooler than, well....
+	    s/%\{([^\}]+)\}/gopt($prod,$1)/ge;
+	    print O "$_";
+	  }
+	}
+      }
+    }
+  }
+  close(O);
+  close(I);
+
+  # check to see if the build.xml changed - if it was checked in, then
+  # we want to warn that the old (checked-in) version is stale.
+  if ($backup ne "") {
+    my $rc = mysystem("diff -q $backup $recipe");
+    if ($rc) {
+      print STDERR "Warning: Old version of $recipe is stale.\n";
+    }
+  }
+}
+
+sub joinopt {
+  my ($prefix, @modspecs) = @_;
+  my @prod;
+  foreach $dep (@modspecs) {
+    push @prod, "$prefix.$dep";
+  }
+  return join(",", @prod);
+}
+
+# figure out what tag to use for a module.
+# expands "FOO_*" to "FOO_$rtag".
+# $mod = the module under discussion
+# $newbase = basic tag name being created built/made.  If not specified, defaults to $rtag
+sub resolveTag {
+  my ($mod, $newbase)=@_;
+
+  my $base;			# base is how we'll expand "*" patterns
+  if (defined $newbase) {
+    $base = $newbase;
+  } else {
+    $base = $rtag;
+    my $modtrunk = gopt($mod,"forcetag");
+    if ($modtrunk) {
+      return $modtrunk;
+    }
+  }
+
+  my $modtag = gopt($mod, "tag");	# modtag is the per-module tag
+
+  my $tag = $modtag;
+
+  if ($tag) {
+    # replace a "*" character with the base (if it is there)
+    $tag =~ s/\*/$base/;
+    if ($newbase && ($tag eq $modtag)) {
+      $tag = $newbase;
+    }
+    return $tag;
+  } else {
+    return $base;
+  }
+}

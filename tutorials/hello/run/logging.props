@@ -1,0 +1,32 @@
+log4j.rootCategory=WARN,A1
+log4j.appender.A1.layout=org.apache.log4j.PatternLayout
+log4j.appender.A1.layout.ConversionPattern=%d{ISO8601} %-5p [%c{1}] - %m%n
+
+# write to stdout:
+log4j.appender.A1=org.apache.log4j.ConsoleAppender
+
+# or write to a file:
+#log4j.appender.A1=org.apache.log4j.FileAppender
+#log4j.appender.A1.File=run.log
+
+# options can also be specified as -Ds:
+#  -Dorg.cougaar.util.log.<LINE>
+# e.g.:
+#  -Dorg.cougaar.util.log.log4j.appender.A1.File=foo.log
+
+# Optionally enable logging categories, e.g.: DETAIL*, DEBUG, INFO, WARN, ERROR, SHOUT*, FATAL
+# For a whole package:
+# log4j.category.org.cougaar=INFO
+
+# For a specific class:
+log4j.category.org.cougaar.demo.hello.HelloLoggingPlugin=DEBUG
+
+#
+# *NOTE a reference to the DETAIL or SHOUT level from a
+# log4j properties file must specify the full 
+# "DETAIL#org.cougaar.util.log.log4j.DetailPriority"
+# line, otherwise log4j doesn't know this class 
+# and will default the level to "DEBUG".
+# log4j.category.org.cougaar.demo.hello.HelloLoggingPlugin=DETAIL#org.cougaar.util.log.log4j.DetailPriority
+# log4j.category.org.cougaar.demo.hello.HelloLoggingPlugin=SHOUT#org.cougaar.util.log.log4j.ShoutPriority
+

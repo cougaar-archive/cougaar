@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<classpath>
+	<classpathentry kind="src" output="tmp/regress" path="regress"/>
+	<classpathentry kind="src" path="src"/>
+	<classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER"/>
+	<classpathentry combineaccessrules="false" kind="src" path="/bootstrap"/>
+	<classpathentry kind="lib" path="/jars/lib/log4j.jar"/>
+	<classpathentry kind="lib" path="/jars/lib/junit.jar"/>
+	<classpathentry kind="output" path="tmp/classes"/>
+</classpath>

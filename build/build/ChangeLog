@@ -1,0 +1,37 @@
+2012-05-21  David Waitzman <djw@bbn.com>
+
+	Testing post-receive hook
+
+2012-03-15  David Waitzman <djw@bbn.com>
+
+	Updated this file a bit for testing. plus some more changes.
+
+2012-02-xx  Michael Thome  <mthome@bbn.com>
+
+	Got builds to work under GIT
+
+2003-03-26  Michael Thome  <mthome@bbn.com>
+
+	* PGWriter
+	Added pg.interface=Foo directive in properties.def to allow
+	authors of property groups to specify some set of methods are
+	common to a set of PGs.
+
+	* DELETED
+	Anachronisms org.cougaar.tools.fixconfig, org.cougaar.tools.make
+
+
+2001-10-01  Ray Tomlinson  <RTomlinson@HEFEWEIZEN>
+
+	* src/org/cougaar/tools/make/MakeContext.java (Repository):
+	Include -g option in all compilations.
+
+	* bin/domake (Repository):
+	Default installpath to /cougaar if not specified
+
+2001-04-18  Michael Thome  <mthome@bbn.com>
+
+	* bin/build, data/*.build
+	New cut at release build scripts.
+	
+

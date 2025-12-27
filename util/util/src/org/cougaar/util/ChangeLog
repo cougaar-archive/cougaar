@@ -1,0 +1,119 @@
+2003-05-12  Ray Tomlinson  <RTomlinson@bbn.com>
+
+	* DBProperties.java:
+	Improved comments to clarify the difference between .q files
+	understood by this class and those understood by LDMSQLPlugin and
+	QueryLDMPlugin. Also explained the convention for specifying query
+	handlers for .q files using DBProperties.
+
+2003-04-24  Ray Tomlinson  <RTomlinson@bbn.com>
+
+	* ConfigFinder.java:
+	Bug #2836 -- RuntimeException in ConfigFinder is not caught
+	Add catch clause for RuntimeException
+
+	* CSVUtility.java:
+	Bug #2835 -- CSVUtility.parse does not replace StringUtility.parseCSV
+	Added variant of parse method accepting a separator character
+	argument. Refactored other methods in terms of the new methods.
+
+2003-04-09  Ray Tomlinson  <RTomlinson@bbn.com>
+
+	* log/log4j/LoggerImpl.java:
+	Println dots newline to same stream as printDots. Duhh...
+
+2003-04-07  Ray Tomlinson  <RTomlinson@bbn.com>
+
+	* log/log4j/LoggerImpl.java:
+	Bug #2743 -- Dots and other characters printed to System.err/out
+	interfere with logging 
+	The actual implementation of printDots is here. If the underlying
+	Category (Logger) has any Appender that is a ConsoleAppender or if
+	additivity is true and any ancestor Category has a
+	ConsoleAppender, enable dot checking. If dot checking is on,
+	before printing any log output, check if any dot printing has
+	happened since the last log output. If it has, print an eol before
+	performing the logging output. When printLog is called if there
+	are no preceding dots, print a timestamp first before printing the
+	dots. Count the number of characters printed this way.
+
+	* log/NullLogger.java:
+	Bug #2743 -- Dots and other characters printed to System.err/out
+	interfere with logging 
+	Add printDot method (does nothing).
+
+	* log/Logging.java:
+	Bug #2743 -- Dots and other characters printed to System.err/out
+	interfere with logging
+	Add convenience method for calling printDot without a Logger or
+	LoggingService.
+
+	* log/LoggerProxy.java: 
+	Bug #2743 -- Dots and other characters printed to System.err/out
+	interfere with logging
+	Pass through printDot to underlying Logger.
+
+	* log/Logger.java:
+	Bug #2743 -- Dots and other characters printed to System.err/out
+	interfere with logging
+	Add printDot method to allow applications to print dots and
+	similar output without messing up the logging output.
+
+2003-03-17  Ray Tomlinson  <RTomlinson@bbn.com>
+
+	* log/log4j/Log4jLoggerFactory.java:
+	Bug #2478 -- Circularity between logger and config finder
+	Configure logging with the default logging configuration defined
+	in org.cougaar.util.log.log4j.Initializer before using the
+	ConfigFinder and then reconfigure with the logging config file (if
+	any). For reference, default configuration is:
+	log4j.rootCategory=WARN,A1
+	log4j.appender.A1=org.apache.log4j.ConsoleAppender
+	log4j.appender.A1.layout=org.apache.log4j.PatternLayout
+	log4j.appender.A1.layout.ConversionPattern=%d{ISO8601} %-5p [%c{1}] - %m%n
+
+2003-03-14  Ray Tomlinson  <RTomlinson@bbn.com>
+
+	* log/log4j/Util.java: 
+	* log/log4j/LoggerImpl.java: 
+	* log/log4j/DetailPriority.java: 
+	Bug #1645 -- Additional logging level needed for extreme detail
+	Added DETAIL logging level just before DEBUG. All other logging
+	levels have been moved up by one. Remember to specify the priority
+	class in logging configuration files:
+	DETAIL#org.cougaar.util.log.log4j.DetailPriority 
+
+	* log/LoggerAdapter.java: 
+	* log/Logger.java:
+	Bug #1645 -- Additional logging level needed for extreme detail
+	Added DETAIL logging level just before DEBUG. All other logging
+	levels have been moved up by one. Remember to specify the priority
+	class in logging configuration files:
+	DETAIL#org.cougaar.util.log.log4j.DetailPriority 
+
+2003-02-04  Ray Tomlinson  <RTomlinson@bbn.com>
+
+	* ReadOnlySortedSet.java: 
+	* ReadOnlySet.java: 
+	* ReadOnlyCollection.java:
+	Deprecate
+
+2002-06-14  Ray Tomlinson  <RTomlinson@bbn.com>
+
+	* ReadOnlySortedSet.java:
+	Wrapper for SortedSets the restricts access to be read-only. All
+	the mutators throw UnimplementedOperationException.
+
+	* Collectors.java:
+	Fix BOZO comments. There is no BOZO. New comments explain the
+	situation that was apparently anomalous to the previous commenter.
+	No code was harmed or otherwise changed in the performance of this
+	edit.
+
+2002-04-25  Ray Tomlinson  <RTomlinson@bbn.com>
+
+	* DBConnectionPool.java:
+	Bug #1115
+	Document the similarity of DBConnectionPool to DriverManager.
+	Remind users of the issues in managing ResultSets and Statements.
+

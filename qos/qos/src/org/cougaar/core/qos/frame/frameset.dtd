@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!ELEMENT frameset (copyright?, prototypes)>
+<!ATTLIST frameset frame-inheritance CDATA "single"
+	           package CDATA #REQUIRED
+	           container-relation CDATA #REQUIRED
+	           domain CDATA #REQUIRED
+			   index-slot CDATA #IMPLIED>
+<!ELEMENT copyright (#PCDATA)>
+<!ELEMENT prototypes (prototype | relation-prototype | path)*>
+<!ELEMENT prototype (slot*)>
+<!ATTLIST prototype name CDATA #REQUIRED
+	            prototype CDATA #IMPLIED
+	            container CDATA #IMPLIED
+	            doc CDATA #IMPLIED
+				displaySlot CDATA #IMPLIED>
+<!ELEMENT relation-prototype (slot*)>
+<!ATTLIST relation-prototype name CDATA #REQUIRED
+	                     prototype CDATA #IMPLIED
+	                     container CDATA #IMPLIED
+	                     parent-prototype CDATA #IMPLIED
+	                     parent-slot CDATA #IMPLIED
+	                     child-prototype CDATA #IMPLIED
+	                     child-slot CDATA #IMPLIED
+	                     doc CDATA #IMPLIED>
+<!ELEMENT path (fork*, slot-reference?)>
+<!ATTLIST path name CDATA #REQUIRED>
+<!ELEMENT slot (aggregate-by)?>
+<!ATTLIST slot name CDATA #REQUIRED
+	       type CDATA #IMPLIED
+	       default-value CDATA #IMPLIED
+	       units CDATA #IMPLIED
+	       path CDATA #IMPLIED
+		   metric-path CDATA #IMPLIED
+	       doc CDATA #IMPLIED
+	       member (true | false) "true"
+	       warn (true | false) "true"
+	       immutable (true | false) "false"
+	       notify-blackboard (true | false) "true"
+	       notify-listeners (true | false) "true"
+	       inheritable-through (all | prototype-only) "all"
+	       transient (true | false) "false">
+<!ELEMENT fork EMPTY>
+<!ATTLIST fork relation CDATA #REQUIRED
+	       role (child | parent) #REQUIRED>
+<!ELEMENT slot-reference EMPTY>
+<!ATTLIST slot-reference name CDATA #REQUIRED>
+
+<!ELEMENT aggregate-by EMPTY>
+<!ATTLIST aggregate-by relation CDATA #REQUIRED
+		  role (parent | PARENT | child | CHILD) "parent"
+          aggregator CDATA #REQUIRED
+          related-slot CDATA #IMPLIED>

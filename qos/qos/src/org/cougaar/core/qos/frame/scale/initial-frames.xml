@@ -1,0 +1,9 @@
+<!DOCTYPE testScale SYSTEM "testScale.dtd">
+<!-- Copyright 2006 BBN Technologies Corp.  All Rights Reserved.  -->
+
+<testScale>
+	<antilevel1 name="a1"/>
+	<antilevel2 name="a1.a1"/>
+	<antilevel1OnRoot child-value="a1"  parent-value="1"/>
+	<antilevel2OnAntilevel1 child-value="a1.a1" parent-value="a1"/>
+</testScale>

@@ -1,0 +1,63 @@
+<?xml version='1.0'?>
+
+<!--
+FrameSet Society Scale Tester
+A Large Tree of frames is created to test how changes are propagated
+-->
+<society  xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance'
+  xsi:noNamespaceSchemaLocation='http://www.cougaar.org/2003/society.xsd'>
+	<!-- Select a template -->
+	<vm_parameter> -Dorg.cougaar.society.xsl.param.template=single_debug</vm_parameter>
+
+	<!-- Always turn on servlets, even if we're 'embedded' -->
+	<vm_parameter> -Dorg.cougaar.society.xsl.param.servlets=true </vm_parameter>
+	<!--Use Nameserver-->
+	<vm_parameter> -Dorg.cougaar.name.server=NameServer@localhost:8888 </vm_parameter>
+	
+	<!-- Turn off +/- logging on every message send/receive -->
+	<vm_parameter>-Dorg.cougaar.core.agent.quiet=true</vm_parameter>
+	<vm_parameter>-Dorg.cougaar.core.agent.heartbeat=false</vm_parameter>	
+	<node name="Node1">
+		
+		<agent name='NameServer' class='org.cougaar.core.agent.SimpleAgent'>
+			<facet role='NameServer'/>
+			<component class='org.cougaar.core.wp.server.Server' />
+		</agent>
+		
+		<agent name='FrameSetScaleTester' class='org.cougaar.core.agent.SimpleAgent'>
+        <facet role='Tester'  />
+
+        <component class='org.cougaar.core.qos.frame.FrameSetServicePlugin'/>
+
+        <component class='org.cougaar.core.qos.frame.FrameViewerServlet'>
+          <argument>/frames</argument>
+        </component>
+
+        <component class='org.cougaar.core.qos.frame.FrameSetLoaderPlugin' >
+          <argument>frame-set=testScale</argument>
+          <argument>
+            frame-set-files=org/cougaar/core/qos/frame/scale/test-scale-protos.xml,org/cougaar/core/qos/frame/scale/initial-frames.xml
+          </argument>
+        </component>
+        
+        <component class='org.cougaar.core.qos.frame.scale.HierarchyGeneratorPlugin' >
+			<argument>frame-set=testScale</argument>
+			<argument>height=1</argument>
+			<argument>degree=10000</argument>
+        </component>
+		 
+		  
+		<component  class='org.cougaar.core.qos.frame.scale.WatcherPlugin'>
+			<argument>frame-set=testScale</argument>
+        </component>
+		  
+		 <component class='org.cougaar.core.qos.frame.scale.ScaleTestSequencerPlugin'>
+			<argument>frame-set=testScale</argument>
+        </component>
+
+	  </agent>	
+	</node>
+</society>
+
+    
+	    

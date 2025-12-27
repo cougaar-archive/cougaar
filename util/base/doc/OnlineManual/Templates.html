@@ -1,0 +1,181 @@
+<html>
+<head><title>Cougaar Template Support</title></head>
+<body>
+<h1>Cougaar Template Support</h1>
+
+The Cougaar <b>template</b> property controls the standard set of
+infrastructure components that are loaded into the nodes and agents.
+<p>
+
+For example, setting the template to <b>embedded</b> tells the infrastructure
+to load a local-only (trivial) message transport and naming service.  If
+the template is set to <b>lan</b> then the distributed message transport
+and naming service are loaded.
+<p>
+
+The System Property is:
+<pre>
+    -Dorg.cougaar.society.xsl.param.<b>template</b>=$value
+</pre>
+The supported values are:
+<pre>
+
+    <b>embedded</b>      = loopback mts/wp, no servlets,
+                    designed for applets and other embedded environments.
+
+    <b>single_node</b>   = loopback mts/wp, no metrics,
+                    adds standard plugins and servlets (e.g. "/tasks" servlet)
+
+    <b>single_debug</b>  = full mts, loopback wp, full metrics and aspects
+
+    <b>legacy</b>        = <u>default</u> backwards-compatible with prior Cougaar releases.
+                    distributed mts/wp, adds planning and communities.
+
+    <b>lan</b>           = distributed mts/wp, added metrics aspects,
+                    adds standard plugins and servlets (e.g. "/wp" servlet)
+                    adds servlet tunneling through mts (but will favor http-redirect)
+
+    <b>wan</b>           = currently same as lan.
+                    eventually we'll add mts sequence checking here, etc.
+</pre>
+
+It is defined in:
+<pre>
+    configs/common/SimpleAgent.xsl
+</pre>
+
+This parameter simply enables/disables other parameters, and can be overwritten
+in the society XML file.  For example, an 'embedded' configuration can add
+servlets by setting:
+<pre>
+
+    -Dorg.cougaar.society.xsl.param.<b>servlets</b>=true
+</pre>
+<h1>Matrix of enabled/disabled features</h1>
+
+<p>
+
+<table border=1>
+  <tr><th rowspan=2>PARAMETER</th><th colspan=6><b>template</b> value</th></tr>
+  <tr><th>embedded</th><th>single_node</th><th>single_debug</th><th>legacy</th><th>lan</th><th>wan</th></tr>
+
+  <tr><td><b>threadService</b></td><td bgcolor=pink>trivial</td><td bgcolor=lightgreen>full</td><td bgcolor=lightgreen>full</td><td bgcolor=lightgreen>full</td><td bgcolor=lightgreen>full</td><td bgcolor=lightgreen>full</td></tr>
+
+  <tr><td><b>pluginThreadPool</b> <a href="#thread_pool"><i>note</i></a></td><td bgcolor=pink>N/A</td><td bgcolor=pink>N/A</td><td bgcolor=lightgreen>30</td><td bgcolor=lightgreen>30</td><td bgcolor=lightgreen>30</td><td bgcolor=lightgreen>30</td></tr>
+
+  <tr><td><b>mts</b> <a href="#mts"><i>note</i></a></td><td bgcolor=pink>singlenode</td><td bgcolor=pink>singlenode</td><td bgcolor=lightgreen>full</td><td bgcolor=lightgreen>full</td><td bgcolor=lightgreen>full</td><td bgcolor=lightgreen>full</td></tr>
+
+  <tr><td><b>wpserver</b></td><td bgcolor=pink>singlenode</td><td bgcolor=pink>singlenode</td><td bgcolor=pink>singlenode</td><td>true <a href="#wpserver"><i>note</i></a></td><td bgcolor=lightgreen>full</td><td bgcolor=lightgreen>full</td></tr>
+
+  <tr><td><b>socketFactory</b> required by full wp and mts</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td></tr>
+
+  <tr><td><b>metrics</b></td><td bgcolor=pink>trivial</td><td bgcolor=pink>trivial</td><td bgcolor=lightgreen>full</td><td bgcolor=lightgreen>full</td><td bgcolor=lightgreen>full</td><td bgcolor=lightgreen>full</td></tr>
+
+  <tr><td><b>standard_aspects</b></td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td></tr>
+
+  <tr><td><b>sensors</b> e.g. agent load</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td></tr>
+
+  <tr><td><b>mobility</b></td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td></tr>
+
+  <tr><td><b>servlets</b> engine</td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td></tr>
+
+  <tr><td><b>standard_node_servlets</b> e.g. "/wp"</td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td></tr>
+
+  <tr><td><b>standard_agent_servlets</b> e.g. "/tasks"</td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td></tr>
+
+  <tr><td><b>servlet_engine.tomcat</b></td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td></tr>
+
+  <tr><td><b>servlet_engine.micro</b></td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td></tr>
+
+  <tr><td><b>servlet_engine.mts</b></td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td></tr>
+
+  <tr><td><b>servlet_redirector.http_redirect</b></td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td></tr>
+
+  <tr><td><b>servlet_redirector.http_tunnel</b></td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td></tr>
+
+  <tr><td><b>servlet_redirector.mts_tunnel</b></td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td><td bgcolor=lightgreen>true</td></tr>
+
+  <tr><td><b>communities</b></td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td>legacy <a href="#communities"><i>note</i></a></td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true</td></tr>
+
+  <tr><td>assume <b>planning</b> domain should be loaded</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true <a href="#planning"><i>note</i></a></td><td bgcolor=pink>false</td><td bgcolor=pink>false</td></tr>
+
+  <tr><td>read <b>domain_ini</b> file</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=pink>false</td><td bgcolor=lightgreen>true <a href="#domain_ini"><i>note</i></a></td><td bgcolor=pink>false</td><td bgcolor=pink>false</td></tr>
+
+  <tr><td><b>link_protocol.loopback</b></td><td bgcolor=pink>default</td><td bgcolor=pink>default</td><td bgcolor=lightgreen>true <a href="#link_protocol"><i>note</i></a></td><td bgcolor=pink>default</td><td bgcolor=pink>default</td><td bgcolor=pink>default</td></tr>
+
+  <tr><td><b>link_protocol.rmi</b></td><td bgcolor=pink>default</td><td bgcolor=pink>default</td><td bgcolor=pink>default</td><td bgcolor=pink>default</td><td bgcolor=pink>default</td><td bgcolor=pink>default</td></tr>
+
+  <tr><td><b>link_protocol.jms</b></td><td bgcolor=pink>default</td><td bgcolor=pink>default</td><td bgcolor=pink>default</td><td bgcolor=pink>default</td><td bgcolor=pink>default</td><td bgcolor=pink>default</td></tr>
+
+</table>
+<p>
+<h2>Notes</h2>
+<p>
+<dl>
+
+<dt>
+<a name="thread_pool">
+<h4>thread_pool:</h4>
+</dt><dd>
+The full <b>threadService</b> supports a plugin thread limit.  The trivial thread
+service implementation has no limit.
+</dd>
+<p>
+
+<dt>
+<a name="mts">
+<h4>mts:</h4>
+</dt><dd>
+Only the full <b>mts</b> supports aspects and link protocols.
+</dd>
+<p>
+
+<dt>
+<a name="wpserver">
+<h4>wpserver:</h4>
+</dt><dd>
+The <b>wpserver</b> supports a default "true" value, which tells the node to 
+load the WPServer component into every node.  This is for backwards compatibility.
+</dd>
+<p>
+
+<dt>
+<a name="communities">
+<h4>communities:</h4>
+</dt><dd>
+The <b>communities</b> option supports a default "false" value, a "legacy"
+value for the old <tt>lib/community.jar</tt> implementation, and a "true" value
+for the new core implementation in <tt>org/cougaar/core/agent/service/community</tt>.
+</dd>
+<p>
+
+<dt>
+<a name="planning">
+<h4>planning:</h4>
+</dt><dd>
+For backwards compatibility, the legacy configuration loads the <b>planning</b>
+domain.  The preferred approach is to explictly list domains in each agent, just
+like plugins.
+</dd>
+<p>
+
+<dt>
+<a name="domain_ini">
+<h4>domain_ini:</h4>
+</dt><dd>
+Similar to the above planning issue, the legacy configuration reads a
+"LDMDomains.ini" domain configuration file.
+</dd>
+<p>
+
+<dt>
+<a name="link_protocol">
+<h4>link_protocol:</h4>
+</dt><dd>
+By default, the RMI and Loopback link protocols are loaded.  In the 'single_debug'
+configuration we only want loopback.
+</dd>
+<p>
+
+</body>
+</html>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<classpath>
+	<classpathentry kind="src" path="src"/>
+	<classpathentry kind="src" output="tmp/regresses" path="regress"/>
+	<classpathentry kind="src" output="tmp/examples" path="examples"/>
+	<classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER"/>
+	<classpathentry kind="lib" path="/jars/lib/junit.jar"/>
+	<classpathentry kind="output" path="tmp/classes"/>
+</classpath>

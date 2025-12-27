@@ -1,0 +1,167 @@
+#!/usr/bin/perl
+# -*- Perl -*-
+
+# clines reads files specified on the command line (and/or on
+# standard input) and computes some simple code metrics, sending
+# the results to standard output.
+
+# example:
+# cd $builddir/src
+# find unified -name "*.java" -print | clines
+
+# <copyright>
+#  
+#  Copyright 2001-2004 BBNT Solutions, LLC
+#  under sponsorship of the Defense Advanced Research Projects
+#  Agency (DARPA).
+# 
+#  You can redistribute this software and/or modify it under the
+#  terms of the Cougaar Open Source License as published on the
+#  Cougaar Open Source Website (www.cougaar.org).
+# 
+#  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+#  "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+#  LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+#  A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+#  OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+#  SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+#  LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+#  DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+#  THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+#  (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+#  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+#  
+# </copyright>
+
+%acc;
+
+if ($#ARGV>-1) {
+  foreach $f (@ARGV) {
+    process($f);
+  }
+} else {
+  while (<STDIN>) {
+    chomp;
+    process($_);
+  }
+}
+report();
+exit;
+
+
+sub process {
+  my ($path) = @_;
+  my @figures;
+  my $comment_lines = 0;
+  my $code_lines = 0;
+  my $lines = 0;
+  my $genp = 0;
+  my $bl = 0;			# bracelines
+  my $sl = 0;			# semilines
+
+  my $in_comment = 0;
+  open IN, "<$path";
+  while (<IN>) {
+    $lines++;
+    chomp;
+    $genp = 1 if (/\@generated/); # find generated files
+
+    my $sc = 0;			# comment on this line?
+    if (/^(.*)\/\//) {		# deal with one-line comments
+      $sc=1;
+      $_=$1;
+    }
+    if (/^(.*)\/\*.*\*\/(.*)$/) { # /* foo */
+      $sc = 1;
+      $_ = "$1 $2";
+      $in_comment=0 if $in_comment;
+    } else {
+      if (/^(.*)\/\*/) {	# multi-line comment start?
+	$sc=1;
+	$_=$1;
+	$in_comment=1;
+      }
+      if (/\*\/(.*)/) {		# multi-line comment end?
+	$sc=1;
+	$_=$1;
+	$in_comment=0;
+      }
+    }
+    s/^\s*(.*)\s*$/$1/g;	# zap excess white space
+
+    if ($_ eq "") {
+      if ($sc) {
+	$comment_lines++;
+      }
+    } else {
+      if ($in_comment) {
+	$comment_lines++;
+      } else {
+	$code_lines++;
+	$sl++ if (/\;/);
+	$bl++ if (/\{/);
+      }
+    }
+  }
+  close IN;
+  accumulate($path, $genp, $lines, $code_lines, $comment_lines, $sl, $bl);
+}
+
+sub accumulate {
+  my ($path, $genp, $lines, $code_lines, $comment_lines, $semil, $bracel) = @_;
+  acc("Files", 1);
+  acc("Lines",$lines);
+  acc("LOC",$code_lines);
+  acc("CLOC",$comment_lines);
+  acc("SLOC",$semil);
+  acc("BLOC",$bracel);
+
+  my ($g)=$genp?"Generated":"Hand Coded";
+  acc("$g Files",1);
+  acc("$g Lines",$lines);
+  acc("$g LOC",$code_lines);
+  acc("$g CLOC",$comment_lines);
+  acc("$g SLOC",$semil);
+  acc("$g BLOC",$bracel);
+}
+
+sub acc {
+  my($key,$inc) = @_;
+  $acc{$key} = $acc{$key}+$inc;
+}
+
+sub get {
+  my($key) = @_;
+  my($v) = $acc{$key};
+  return $v?$v:0;
+}
+
+sub report {
+  report1("Files");		# Total number of Files scanned
+  report1("Lines");		# Total number of lines scanned (including blank lines)
+  report1("LOC");		# Total number of lines with actual, active code
+  report1("CLOC");		# Total number of lines which have only comments (no code)
+  report1("SLOC");		# subset of LOC with ';'
+  report1("BLOC");		# subset of LOC with '{'
+  # the above except just for hand-coded files
+  report1("Hand Coded Files");
+  report1("Hand Coded Lines");
+  report1("Hand Coded LOC");
+  report1("Hand Coded CLOC");
+  report1("Hand Coded SLOC");
+  report1("Hand Coded BLOC");
+  # the above except just for machine-generated files
+  report1("Generated Files");
+  report1("Generated Lines");
+  report1("Generated LOC");
+  report1("Generated CLOC");
+  report1("Generated SLOC");
+  report1("Generated BLOC");
+
+}
+
+sub report1 {
+  my($k) = @_;
+  my($v) = get($k);
+  printf "%-20s %8d\n",$k, $v;
+}

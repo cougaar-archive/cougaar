@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<section name="Workbench">
+	<section name="ImportPSFDialog">
+		<item value="/Users/ninja/Documents/workspace/cougaar/CougaarOrgProjectSet.psf" key="previous"/>
+		<item value="http://cougaar.org/git/build.git" key="previous_url"/>
+		<list key="filenames">
+			<item value="/Users/ninja/Documents/workspace/cougaar/CougaarOrgProjectSet.psf"/>
+		</list>
+		<list key="urls">
+			<item value="http://cougaar.org/git/build.git"/>
+		</list>
+	</section>
+</section>

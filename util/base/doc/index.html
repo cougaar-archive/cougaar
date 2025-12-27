@@ -1,0 +1,388 @@
+<!DOCTYPE html PUBLIC "-//w3c//dtd html 4.0 transitional//en">
+<html>
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+    <title>Cougaar Release Notes</title>
+  </head>
+  <body link="#0000ff" vlink="#800080">
+    &nbsp; 
+    <table border="0" cellspacing="0" cellpadding="0" width="600">
+      <tbody>
+        <tr>
+          <td align="Center" width="200"><a href="http://www.cougaar.org/"><img src="cougaar.png" border="0"></a>
+          </td>
+          <td align="Center" width="200"> 
+            <h2> <b><font size="+2">Release Notes</font></b></h2>
+
+            <h2> <b><font size="+2">COUGAAR 12.7</font></b></h2>
+          </td>
+        </tr>
+
+      </tbody>
+    </table>
+
+    <hr> 
+    <p>Jump down to:&nbsp; </p>
+    <ul>
+      <li> <a href="#introduction">Introduction</a></li>
+      <li> <a href="#license">License</a></li>
+      <li> <a href="#what_is_new">What's New in this Release?</a></li>
+      <li> <a href="#requirements">Requirements</a></li>
+      <li> <a href="#installation">Installation</a></li>
+      <li> <a href="#documentation">Documentation</a></li>
+      <li> <a href="#limitations">Known Limitations and Features</a></li>
+      <li> <a href="#support">Support</a></li>
+      <li> <a href="#Contents_of_this_Cougaar_Release">Contents</a></li>
+    </ul>
+
+    <hr>  
+
+    <!-- INTRODUCTION -->
+    <h2> <a name="introduction"></a>Introduction</h2>
+    This file contains the release notes for Cougaar 12.7.  Cougaar 12.7 is a major release.
+    <p>
+    Cougaar is an open-source, Java-based architecture that supports distributed,
+    agent-based applications.
+    <p>
+    Please visit the <a href="http://www.cougaar.org">Cougaar Website</a>.
+    <p>
+
+    <!-- LICENSE -->
+    <h2> <a name="license"></a>License</h2>
+    Cougaar uses the BSD-style "Cougaar Open Source License" (COSL).
+    Please see the <a href="License.txt">License.txt</a> (<a href="http://cougaar.org/wp/license/">online version</a>).
+    <p>
+
+    <!-- WHAT_IS_NEW -->
+<a name="what_is_new"></a>
+<h2>What's New in this Release?</h2>
+
+<ul>
+        <li>Cougaar repository converted from CVS to Git with the retention of all checkin messages, tags, and branches.  cougaar.org hosts external <a title="Modules in Git Repositories" href="http://cougaar.org/wp/documentation/modules-in-git-repositories/">Git repositories</a>.</li>
+        <li>Annotations for easy specification of Plugin Parameters, Subscriptions, Service Bindings and Queries.  Annotations work in both in plugins and in non-plugin servlets.  Some tutorials have been updated to use annotations.   See <a href="http://cougaar.org/wp/special-topics/query-annotations/">Query Annotations</a>.  The @Arg annotation now allows you to omit the <code>name</code> parameter if it's the same as the field name.</li>
+        <li>Generics support for black board subscriptions and predicates that reduces runtime checking of instanceof and subsequent casting.  See <a href="http://cougaar.org/wp/documentation/special-topics/generics/">Generics</a>.</li>
+        <li>Updated tutorials and examples.
+The tutorials have been modified to use the new APIs.  See examples:<ul>
+            <li><code>ping/src/org/cougaar/demo/ping/*.java</code></li>
+            <li><code>hello/src/org/cougaar/demo/hello/HelloClassicSubscribePlugin.java</code></li>
+            <li><code>mesh/src/org/cougaar/demo/mesh/MeshPlugin.java</code></li>
+            <li><code>mesh/src/org/cougaar/demo/mesh/MeshServlet.java</code></li></ul>
+The Hello tutorial now includes examples of logging plugin, society, and run commands.  See <code>src/org/cougaar/demo/hello/HelloPLogginglugin.java</code>.  It shows: usage for different levels; when to use isXxxEnabled; configuring the run/log.config; and controlling Servlets.</li>
+        <li>Core modules, examples, and end-user application are eclipse projects.</li>
+        <li>Cougaar now requires Java 6 to compile and execute. Cougaar now works with JDBC 4.0.</li>
+        <li>The Agent lifecycle was enhance to delay <code>setupSubscriptions()</code> to be strictly after all plugins have run <code>start()</code>.  This guarantees that intra-agent services can be looked up in <code>start()</code> and used in <code>setupSubscriptions()</code>.  This also allows plugins to be specified and loaded in any order without conflict. Intra-agent services should be provided at <code>load()</code> time, looked up at <code>start()</code>, and only then are blackboard operations triggered that can use these services.</li>
+        <li>Service lookup has annotation support that binds the service at <code>start()</code>-time.  Example: 
+<pre>@Cougaar.ObtainService
+public HelloService helloService;</pre>
+At <code>load()</code>-time and again at <code>start()</code>-time the service is looked up and bound to the variable.  This replaces the old reflective scheme which is only tested at <code>load()</code>-time
+<pre>
+public HelloService helloService;
+public setHelloService(HelloService service) {
+        this.helloService = service;
+}</pre></li>
+        <li>All of the source is now stored with a single linefeed as the line terminator character. There is a special setting to use for Git to convert to Window's carriage-return/linefeed format upon checkout.  See <a href="http://cougaar.org/wp/documentation/modules-in-git-repositories/#Git%20Source%20access">here</a>.</li>
+        <li>The use of the code generator (ant target "<code>asset.codegen</code>") has been deprecated. Any current modules that used code generation have had that code explicitly generated and committed to Git, and the <em>xx</em>.def file was renamed to <em>xx.def-obsolete</em>. This corrects a bug in the eclipse build process.</li>
+        <li>End-developers can now rebuild all of Cougaar. The build script can now execute from remote or local Git repositories.</li>
+        <li>The build script now generates TrimCougaar.zip with contents downloaded from cougaar.org.  We distribute that TrimCougaar.zip file.</li>
+        <li>The javaiopatch has been removed as Java 6 does not have the underlying bug in it that had necessitated the patch in older versions of Java.  The build define -Dorg.cougaar.core.persistence.verifyJavaIOPatch is no longer needed and has been removed from the source.</li>
+        <li>Various parts of the off-line html documentation that is distributed with Cougaar have been updated to remove references to non-current parts of Cougaar. The most up to date documentation is on <a href="http://cougaar.org/wp/documentation/">cougaar.org</a></li>
+        <li>Additional data types are available for plug-in arguments: <code>Boolean</code>, <code>INET_ADDR</code> and <code>URL</code>.</li>
+        <li>Configuration files of type <code>.iml</code> and <code>.ipr</code> for the long unsupported IDEA IDE have been deleted.</li>
+        <li>Eclipse launchers were added for the Pizza tutorial.</li>
+</ul>
+Release notes for older Cougaar revisions can be found in the <a title="Release History" href="http://cougaar.org/wp/documentation/release-history/">Release History</a>.
+<h2><a name="Requirements"></a> <a name="requirements"></a>Requirements</h2>
+Cougaar requires Java version 1.6 (aka Java 6). For details, please see the <a href="http://cougaar.org/wp/documentation/installing/">Installation Guide</a>.
+<h2><a name="Installation"></a> <a name="installation"></a>Installation</h2>
+Please see the <a href="http://cougaar.org/wp/documentation/installing/">Installation Guide</a> and <a href="http://cougaar.org/doc/12_4/online/CougaarOverview.ppt">Overview Slides</a>.
+<h2><a name="Documentation"></a> <a name="documentation"></a>Documentation</h2>
+For additional details, please review the following documentation:
+<ul>
+        <li>The <a href="http://cougaar.org/wp/documentation/faq/"> <strong>Cougaar FAQ</strong></a></li>
+        <li><a name="tutorials"></a>The <a href="http://cougaar.org/wp/documentation/tutorials/">Cougaar Tutorials Page</a> contains:
+<ul>
+        <li>Training Slides and example source code on how to implement planning applications using Task/Allocation agent interactions.</li>
+        <li>The <a href="http://cougaar.org/wp/documentation/tutorials/pizzaapplication/">Pizza planning application</a>.</li>
+</ul>
+</li>
+        <li>The <a href="http://cougaar.org/wp/documentation/">Documentation Page </a>contains:
+<ul>
+        <li><a href="http://cougaar.org/doc/12_4/online/CougaarOverview.ppt">Cougaar Overview Slides</a></li>
+        <li><a name="cdg"></a> The <a href="http://cougaar.org/doc/11_4/online/CDG_11_4.pdf">Cougaar Developers' Guide v11.4</a></li>
+        <li><a name="cad"></a> The <a href="http://cougaar.org/doc/11_4/online/CAD_11_4.pdf">Cougaar Architecture Document v11.4</a></li>
+        <li>Many additional <a href="http://cougaar.org/wp/documentation/conferences/">Conference Papers</a>.</li>
+</ul>
+</li>
+<ul>
+        <li>Detailed documentation on several core services, such as the <a href="http://cougaar.org/wp/documentation/special-topics/thread-service/">ThreadPool</a> and <a href="http://cougaar.org/wp/documentation/special-topics/metrics-service/">Metrics</a> services.</li>
+</ul>
+        <li>Javadoc is available:
+<ul>
+        <li>In the "cougaar-api.zip" as " javadoc/<em>module</em>/doc/api" files, such as the Core Javadoc.</li>
+        <li><a href="http://cougaar.org/doc/HEAD/javadoc/index.html">Online</a> under Documentation.</li>
+</ul>
+</li>
+</ul>
+<a name="limitations"></a><h2>Known Limitations and Features</h2>
+<ul>
+        <li>The change to use Java generics may require modifying existing applications.</li>
+        <li>Cougaar will <strong>not</strong> build with Java 7 due to its JDBC 4.1 being incompatible with JDBC 4.0.  Code changes necessary for JDBC 4.1 are present in the source, but commented-out.</li>
+        <li>Please note that if you change SimpleAgent.xsl do <strong>not</strong> change the value of <em>threadService</em> from <em>full</em> to <em>trivial</em> unless you also change to <em>metrics</em>=<em>trivial</em>. The values must be in sync for consistent use of dependent libraries.</li>
+        <li>We have started work on using the Jenkins continuous integration server for Cougaar builds, but it is not ready for release.</li>
+        <li>As stated above, the build script generates TrimCougaar.zip by downloading it during the build. For this release, it is one code generation behind the running build.  We will fix this.</li>
+</ul>
+<a name="support"><h2>Support</h2>
+For information on problems that were detected after this Cougaar version was released, please see the <a href="http://cougaar.org/wp/documentation/release-history/errata/">Online errata page</a>.
+<h2><a name="Contents_of_this_Cougaar_Release"></a> Contents of this Cougaar Release</h2>
+This file documents the contents of this release and the general layout of Cougaar software modules. When you download a Cougaar release, there are several logical pieces.
+<h3><a name="BUILD_ORGANIZATION"></a> BUILD ORGANIZATION</h3>
+Cougaar is divided into modules, from the various <a href="http://cougaar.org/" target="_top">cougaar.org</a> projects that make up <a href="http://cougaar.org/wp/documentation/projects/#CougaarSE" target="_top">CougaarSE</a>. This is a list of the various zip files available from releases.
+<table id="table1" border="1" rules="rows" cellspacing="0" cellpadding="0">
+<tbody>
+<tr>
+<td valign="top" bgcolor="#ffffff">cougaar.zip</td>
+<td valign="top" bgcolor="#ffffff">Cougaar runtime - all "lib/" (runtime jars) and "clib/" (build-time jars) jar files, run scripts ("bin/", configuration files ("configs/", including the usual configs/common directory), and minimum documentation ("doc/"). Additionally, most modules (see below) include directories with additional documentation and configuration files. Javadoc and source code is not included.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">cougaar-support.zip</td>
+<td valign="top" bgcolor="#edf4f9">Third-party supporting jar files. Unpacks into "sys/" subdirectory where the Cougaar Bootstrapper will find them, without modifying your CLASSPATH. Built from the "jars" module in the <a href="http://cougaar.org/wp/documentation/projects/#core" target="_top">Cougaar core</a> project.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">cougaar-api.zip</td>
+<td valign="top" bgcolor="#ffffff">The Javadoc for all the main cougaar classes in one place. Unpacks to "/doc/api", putting the Javadoc with the module where the source originates.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">cougaar-src.zip</td>
+<td valign="top" bgcolor="#edf4f9">Source code for each "lib/" module. Unpacks to per-module directories, as in core/src/.... Often include JUnit tests in a "regress" sub-directory, and examples.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">TrimCougaar.zip</td>
+<td valign="top" bgcolor="#ffffff">Prebuilt subset of current modules in Cougaar.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">md5sums.txt</td>
+<td valign="top" bgcolor="#ffffff">MD5 checksums for all the above zips.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">build.out</td>
+<td valign="top" bgcolor="#edf4f9">Output of the build process</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">errors.out</td>
+<td valign="top" bgcolor="#ffffff">Error output of the build process, including deprecation warnings.</td>
+</tr>
+</tbody>
+</table>
+Notes:
+<ul>
+        <li>You'll need cougaar.zip and cougaar-support.zip (the first time) to get a runnable system. The rest are extras. Furthermore, the cougaar-support contents do not change very often.</li>
+        <li>The zips are designed to be unpacked in the same directory, e.g. on UNIX:
+<pre> mkdir cougaar
+ cd cougaar
+ unzip /tmp/cougaar.zip
+ unzip /tmp/cougaar-support.zip
+ setenv COUGAAR_INSTALL_PATH `pwd`</pre>
+</li>
+        <li>The zips include version information in their respective "Manifest/" directories. The content looks something like:
+<pre> NAME=cougaar-support
+ COMMENT=cougaar thirdparty jars
+ REPOSITORY_TAG=V10_0 # branch
+ REPOSITORY_TIME=1/28/2003 13:00:08 # checkout time
+ ARCHIVE_TIME=1/28/2003 13:29:27 # zip time</pre>
+All your zips should have the same REPOSITORY_TAG and REPOSITORY_TIME. Each generated "lib/*.jar" file also contains its version information.</li>
+</ul>
+<h3><a name="MODULE_LIST"></a> MODULE LIST</h3>
+The Cougaar software distribution (cougaar.zip) contains a number of separate modules of related classes with supporting documentation and sources. The modules roughly correspond to separate Cougaar projects, though some projects contain multiple modules. Also see <a title="Modules in GIT Repositories" href="http://cougaar.org/wp/documentation/projects/modules-in-git-repositories/">Modules in GIT Repositories</a>.
+
+Each module typically produces a single Jar file in "lib/", as well as a directory "COUGAAR_INSTALL_PATH/" which contains data files, scripts, documentation, etc. Here is a list of those modules, in approximate order of compilation dependency or extra functionality. For detailed dependency information, see "build/data/default.build".
+<table id="table2" border="1" rules="rows" cellspacing="0" cellpadding="0">
+<tbody>
+<tr>
+<th valign="top" bgcolor="#687684"><span style="color: #ffffff;">Module</span></th>
+<th valign="top" bgcolor="#687684"><span style="color: #ffffff;">Description</span></th>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">base</td>
+<td valign="top" bgcolor="#ffffff">Provides "doc/" (these docs), "configs/" (basic config files), and "bin/" (base run scripts).</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">build</td>
+<td valign="top" bgcolor="#edf4f9">Release and build scripts, with code generators. Builds the Cougaar zips.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">bootstrap</td>
+<td valign="top" bgcolor="#edf4f9">Class loader that scans "lib/*.jar" and "sys/*.jar", so Cougaar needs no CLASSPATH edits.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">util</td>
+<td valign="top" bgcolor="#ffffff">Utility code, including the Cougaar Component Model and Log4j logging facility.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">core</td>
+<td valign="top" bgcolor="#edf4f9">Critical Core Cougaar infrastructure (including Node, Agent, Blackboard, etc).</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">planning</td>
+<td valign="top" bgcolor="#ffffff">Planning domain for Tasks, Assets, etc.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">mtsstd</td>
+<td valign="top" bgcolor="#ffffff">Standard Cougaar Message Transport System (threaded, many lanes, several protocols)</td>
+</tr>
+<td valign="top" bgcolor="#ffffff">qos</td>
+<td valign="top" bgcolor="#ffffff">Quality of Service support (for MTS).</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">yp</td>
+<td valign="top" bgcolor="#ffffff">Distributed hierarchical yellow pages directory service (UDDI).</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">tutorial</td>
+<td valign="top" bgcolor="#edf4f9">The Cougaar tutorials.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">webserver</td>
+<td valign="top" bgcolor="#ffffff">Servlet service support excluding the server itself.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">webtomcat</td>
+<td valign="top" bgcolor="#edf4f9">Tomcat servlet server implementation for use by webserver module.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">webaxis</td>
+<td valign="top" bgcolor="#ffffff">Web Services support for Cougaar: send and receive SOAP calls from Cougaar plugins, and use SOAP as an MTS protocol.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">community</td>
+<td valign="top" bgcolor="#edf4f9">Agent peer group support.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">servicediscovery</td>
+<td valign="top" bgcolor="#ffffff">Agent discovery &amp; dynamic relationships using the yellow pages.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">pizza</td>
+<td valign="top" bgcolor="#edf4f9">Pizza Party sample application.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">toolkit</td>
+<td valign="top" bgcolor="#ffffff">Collection of utilities for manipulating planning Tasks for logistics.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">glm</td>
+<td valign="top" bgcolor="#edf4f9">Generic Logistics Model domain. Defines "Organization".</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">server</td>
+<td valign="top" bgcolor="#ffffff">Application server (daemon) to launch Cougaar nodes.</td>
+</tr>
+</tbody>
+</table>
+<h4><a name="MODULE_LIST"></a> DEPRECATED MODULE LIST</h4>
+The following modules are deprecated in this release.
+<table id="table2a" border="1" rules="rows" cellspacing="0" cellpadding="0">
+<tbody>
+<tr>
+<td valign="top" bgcolor="#edf4f9">contract</td>
+<td valign="top" bgcolor="#edf4f9">Experimental predicate language, used by /tasks servlet advanced queries.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">quo</td>
+<td valign="top" bgcolor="#edf4f9">Quality of Objects support (metrics).</td>
+</tr>
+<tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">ping</td>
+<td valign="top" bgcolor="#edf4f9">Ping application for simple performance testing.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">aggagent</td>
+<td valign="top" bgcolor="#ffffff">Agent that aggregates data from multiple remote agents for scalable UIs.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">vishnu</td>
+<td valign="top" bgcolor="#edf4f9">Optimizing transportation scheduler.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">albbn</td>
+<td valign="top" bgcolor="#ffffff">Adaptive Logistics plugins and domain.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">datagrabber</td>
+<td valign="top" bgcolor="#edf4f9">UI showing results of Adaptive Logistcs applications.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">stoplight</td>
+<td valign="top" bgcolor="#ffffff">Alerts on results of Adaptive Logistics applications.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">csmart</td>
+<td valign="top" bgcolor="#edf4f9">A Cougaar configuration and experimentation UI. See <a href="http://cougaar.org/doc/papers/2003/CSMART_UserGuide_10.0.pdf" target="_top">CSMART Docs</a>.</td>
+</tr>
+</tbody>
+</table>
+
+<h3><a name="INTRA_MODULE_ORGANIZATION"></a> INTRA-MODULE ORGANIZATION</h3>
+Each module subdirectory is organized in a similar way in the source repository:
+<table id="table3" border="1" rules="rows" cellspacing="0" cellpadding="0">
+<tbody>
+<tr>
+<td valign="top" bgcolor="#ffffff">build.xml</td>
+<td valign="top" bgcolor="#ffffff">ANT compilation script (build-generated for <a href="http://cougaar.org/wp/documentation/projects/#CougaarSE">CougaarSE</a> modules).</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">src/</td>
+<td valign="top" bgcolor="#edf4f9">Head of java sources for module, arranged like javac would expect to see in a CLASSPATH.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">bin/</td>
+<td valign="top" bgcolor="#ffffff">Executables, scripts and support</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">data/</td>
+<td valign="top" bgcolor="#edf4f9">Arbitrary (static) data for runtime use.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">doc/</td>
+<td valign="top" bgcolor="#ffffff">Documentation, in text and html</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">configs/</td>
+<td valign="top" bgcolor="#edf4f9">Configuration directories. Usually contains only subdirectories, each is a valid configuration.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">examples/</td>
+<td valign="top" bgcolor="#ffffff">Like src, but is never shipped compiled. The build process should attempt to compile and regression-test anything in here, but generated class files are never actually shipped.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#edf4f9">regress/</td>
+<td valign="top" bgcolor="#edf4f9">Unit test sources for this module. Will be compiled and run by build process, reporting on compile, runtime and test failures. produced binaries are never installed or packaged. test should be the root of a java package tree - consider following "junit" format conventions.</td>
+</tr>
+<tr>
+<td valign="top" bgcolor="#ffffff">test/</td>
+<td valign="top" bgcolor="#ffffff">For Cougaar integration team use. May contain additional regression tests and jigs. Suggested format for organizations submitting software to the cougaar maintainers is a mirror of the top directory, aimed at integrators. Eg:
+<pre> src/ integration sources
+ doc/ integrations notes, etc
+ data/
+ configs/
+ ...</pre>
+test will not be considered by autobuilds and will not be (re)distributed.</td>
+</tr>
+</tbody>
+</table>
+<h3><a name="PACKAGE_ORGANIZATION"></a> PACKAGE ORGANIZATION</h3>
+Software intended to replace core functionality should match the below package layout (or provide detailed arguments why it should be changed).
+
+Software intended to augment the core and/or provide optional core functionality, but is not intended to replace the "standard" software suite, should mirror the above layout rooted in a new "organization/project/product-specific" package rather than override the core's "org.cougaar" package names. For example, an alternate implementation of the agent base class
+<pre>    core/org.cougaar.core.agent.AgentImpl</pre>
+which was optimized for small devices might be delivered as part of company "foo"'s module as
+<pre>    fooco/com.foo.cougaar.palmtop.agent.EmbeddedAgent</pre>
+where:
+<pre>    "fooco/" is the module
+    "com.foo." is the company package prefix
+    "cougaar.palmtop." is the project's root
+    "agent" is the parallel to the core's package.
+    "EmbeddedAgent" is the class name</pre>
+None-core functionality should follow standard java package arrangement standards and so should not intersect with any core packages. In particular, "org.cougaar" may only be used by core cougaar software.
+  </body>
+</html>

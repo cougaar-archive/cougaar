@@ -1,0 +1,256 @@
+<html>
+<head><title>Cougaar "Hello World" Demo</title></head>
+<body>
+<h1>Cougaar "Hello World" Demo</h1>
+<p>
+This module contains the Cougaar "Hello World" demo.
+<p>
+This is a bare-minimum Cougaar demo.  A single plugin simply prints "Hello, world!".
+<p>
+There are a set of variations on the basic "Hello World" that are also provided.
+These are described in
+<a href="http://cougaar.org/wp/documentation/tutorials/helloworlddemo/">the online documentation</a>
+and also in <a href="HelloExamples.html">the file HelloExamples.html</a>.
+<p>
+<strong>
+NOTE: As of release 12.7, the procedure for installing and running Cougaar
+have been simplified, particularly for running from Eclipse.
+The documentation below is potentially out-of-date, and the user is
+referred to the online documentation for
+<a href="http://cougaar.org/wp/documentation/installing/">Installing</a> and
+<a href="http://cougaar.org/wp/documentation/running-cougaar/">Running</a>.
+</strong>
+<p>
+For additional information, please see the <a href="http://cougaar.org/doc/12_4/online//CougaarAcademicOverview09-02.ppt">Cougaar Overview Slides</a>.
+<p>
+<h2>Index:</h2>
+<ul>
+  <li><a href="#contents">Contents</a></li>
+  <li><a href="#installation">Installation</a></li>
+  <li><a href="#usage">Usage</a></li>
+</ul>
+
+<p>
+<hr>
+<p>
+
+<h2>Contents:<a name="contents"></a></h2>
+
+<ol>
+  <li><a href="../configs/HelloWorldSociety.xml">configs/HelloWorldSociety.xml</a>:<br>
+  The society configuration file.
+  </li><p>
+
+  <li><a href="../run/SingleNodeRuntime.xml">run/SingleNodeRuntime.xml</a>:<br>
+  The runtime configuration file.
+  </li><p>
+
+  <li><a href="../run/logging.props">run/logging.props</a>:<br>
+  The Log4j logging configuration file.
+  </li><p>
+
+  <li><a href="../lib/hello.jar">lib/hello.jar</a>:<br>
+  The compiled source code.
+  </li><p>
+
+  <li><a href="../src/org/cougaar/demo/hello/HelloPlugin.java">src/org/cougaar/demo/hello/HelloPlugin.java</a>:<br>
+  The source code.
+  </li><p>
+
+  <li><a href="../build.xml">build.xml</a>:<br>
+  An Ant script to recompile the code.
+  </li><p>
+</ol>
+<p>
+
+<h2>Installation:<a name="installation"></a></h2>
+
+<strong>For the latest on how to install Cougaar, see
+<a href="http://cougaar.org/wp/documentation/installing/">the online documentation</a>.
+</strong>
+
+<ol>
+  <li>Verify that Java 6 (aka 1.6) is installed and is on the PATH:<br>
+  &nbsp;&nbsp;<code>java -version</code>
+  </li><p>
+
+  <li>Create a Cougaar install directory, e.g.:<br>
+  &nbsp;&nbsp;<code>mkdir /usr/local/cougaar</code><br>
+  Set this directory as the COUGAAR_INSTALL_PATH environment variable:<br>
+  &nbsp;&nbsp;<code>export COUGAAR_INSTALL_PATH=/usr/local/cougaar</code><br>
+  <p>
+  This directory can optionally be shared and read-only.<br>
+  </li><p>
+
+  <li>Download Cougaar 12.7 or later.<br>
+  The latest release can be found at: <a href="http://cougaar.org/wp/downloads/">Downloads</a>.<br>
+  </li><p>
+  
+  <li>Unzip the downloaded file "cougaar.zip" <!-- and "cougaar-support.zip" --> into the 
+  COUGAAR_INSTALL_PATH.
+  </li><p>
+
+  <li>Optionally add the "$COUGAAR_INSTALL_PATH/bin/cougaar" script to the
+  command-line search PATH:<br>
+  &nbsp;&nbsp;<code>export PATH=$COUGAAR_INSTALL_PATH/bin:$PATH</code><br>
+  <p>
+  This can also be done by adding the following line to your "~/.bashrc":<br>
+  &nbsp;&nbsp;<code>function cougaar() { $COUGAAR_INSTALL_PATH/bin/cougaar $* ; }</code>
+  </li><p>
+
+  <li>Create a per-user Cougaar "user" directory, e.g.:<br>
+  &nbsp;&nbsp;<code>mkdir ~/cougaar</code><br>
+  <p>
+  Applications and demos will go into this directory.
+  <p>
+  This directory can be the same as the COUGAAR_INSTALL_PATH, but (in general)
+  it is cleaner to keep these directories separate.
+  <p>
+  The Cougaar "user" directory will be the Eclipse "workspace" directory.
+  </li><p>
+
+  <li>Move the "hello/" directory into your Cougaar "user" directory.
+  <p>
+  If you're using the "demo-hello.zip" from the release, then unzip this zip into your
+  Cougaar "user" directory. 
+ 
+  <p>
+  If you're using Git, then checkout the master branch of the "hello" module into your 
+  Cougaar "user" directory:<br>
+  &nbsp;&nbsp;<code>git clone http://cougaar.org/git/tutorials.git</code>
+  </li><p>
+
+  <li>Set the COUGAAR_SOCIETY_PATH environment variable:<br>
+  &nbsp;&nbsp;<code>export COUGAAR_SOCIETY_PATH=~/cougaar/hello</code>
+  <p>
+  The COUGAAR_SOCIETY_PATH will be the Eclipse "project" directory.
+  </li><p>
+
+  <li>Set the COUGAAR_RUNTIME_PATH environment variable:<br>
+  &nbsp;&nbsp;<code>export COUGAAR_RUNTIME_PATH=$COUGAAR_SOCIETY_PATH/run</code><br>
+  <p>
+  This directory will contain the "runtime" XML file, which defines the Java
+  System Properties, and will contain any output logs and other per-run temporary
+  files.
+  <p>
+  For simplicity, this directory is packaged as the "run/" subdirectory of the
+  COUGAAR_SOCIETY_PATH.  Users can move and rename this "run" directory to any
+  location, so long as the COUGAAR_RUNTIME_PATH environment variable is set
+  correctly and the directory is writable.
+  <p>
+  The COUGAAR_RUNTIME_PATH will be the Eclipse "working" directory.
+  </li><p>
+
+  <li>Compile the source code to create the "lib/hello.jar":<br>
+  &nbsp;&nbsp;<code>ant dist</code><br>
+  <p>
+  If you've unzipped the "demo-hello.zip" then this step is optional.  The
+  zip includes a pre-compiled "lib/hello.jar".
+  </li><p>
+
+</ol>
+
+<h2>Usage:<a name="usage"></a></h2>
+
+<strong>For the latest on how to run Cougaar, see
+<a href="http://cougaar.org/wp/documentation/running-cougaar/">the online documentation</a>.
+</strong>
+
+<ul>
+
+  <li><b>From the command line:</b>
+  <p>
+  Run:<br>
+  &nbsp;&nbsp;<code>cd $COUGAAR_RUNTIME_PATH</code><br>
+  &nbsp;&nbsp;<code>cougaar 
+    -v 
+    <a href="../configs/HelloWorldSociety.xml">$COUGAAR_SOCIETY_PATH/configs/HelloWorldSociety.xml</a> 
+    <a href="../run/SingleNodeRuntime.xml">SingleNodeRuntime.xml</a>
+  </code>
+  <p>
+  This should print:<br>
+  &nbsp;&nbsp;<code>[HelloPlugin] - A: Hello, world!</code><br>
+  <p>
+  To stop the run, press "CTRL-C".
+  </li><p>
+
+  <li><b>From Eclipse (or any other IDE):</b>
+  <p>
+  There is an obsolete Cougaar Eclipse Plugin to simplify the configuration of Cougaar within Eclipse.
+  <p>
+  For now, Eclipse can be configured to run Cougaar just like any other Java application.
+  <p>
+  As noted above, the important paths are:<ul>
+    <li>The Eclipse "workspace" directory is the parent directory of the
+        $COUGAAR_SOCIETY_PATH</li>
+    <li>The Eclipse "project" directory is the $COUGAAR_SOCIETY_PATH</li>
+    <li>The Eclipse "working" directory is the $COUGAAR_RUNTIME_PATH</li>
+  </ul>
+  <p>
+  The required Java system properties are illustrated in the above command-line
+  "cougaar -v" output:
+  <p>
+  <code>java<code><br>
+  &nbsp;&nbsp; <i># specified on the command line:</i><br>
+  &nbsp;&nbsp; <code>-Dorg.cougaar.society.file=$COUGAAR_SOCIETY_PATH/configs/HelloWorldSociety.xml<code><br>
+  &nbsp;&nbsp; <code>-Dorg.cougaar.runtime.file=SingleNodeRuntime.xml<code><br>
+  &nbsp;&nbsp; <br>
+  &nbsp;&nbsp; <i># the first node specified in <a href="../configs/HelloWorldSociety.xml">HelloWorldSociety.xml</a></i><br>
+  &nbsp;&nbsp; <code>-Dorg.cougaar.node.name=Node1<code><br>
+  &nbsp;&nbsp; <br>
+  &nbsp;&nbsp; <i># extracted from <a href="../run/SingleNodeRuntime.xml">SingleNodeRuntime.xml</a></i><br>
+  &nbsp;&nbsp; <code>-Dorg.cougaar.society.xsl.param.template=single_node<code><br>
+  &nbsp;&nbsp; <code>-Dorg.cougaar.core.logging.config.filename=logging.props<code><br>
+  &nbsp;&nbsp; <br>
+  &nbsp;&nbsp; <i># our environment variables</i><br>
+  &nbsp;&nbsp; <code>-Dorg.cougaar.install.path=$COUGAAR_INSTALL_PATH<code><br>
+  &nbsp;&nbsp; <code>-Dorg.cougaar.society.path=$COUGAAR_SOCIETY_PATH<code><br>
+  &nbsp;&nbsp; <code>-Dorg.cougaar.runtime.path=$COUGAAR_RUNTIME_PATH<code><br>
+  &nbsp;&nbsp; <br>
+  &nbsp;&nbsp; <i># boilerplate</i><br>
+  &nbsp;&nbsp; <code>-Dorg.cougaar.bootstrap.application=org.cougaar.core.node.Node<code><br>
+  &nbsp;&nbsp; <code>-Dorg.cougaar.core.node.InitializationComponent=XML<code><br>
+  &nbsp;&nbsp; <br>
+  &nbsp;&nbsp; <i># the classpath, which <b>ALWAYS ONLY</b> contains the Cougaar jar locator</i><br>
+  &nbsp;&nbsp; <code>-Djava.class.path=$COUGAAR_INSTALL_PATH/lib/bootstrap.jar<code><br>
+  &nbsp;&nbsp; <br>
+  &nbsp;&nbsp; <i># the "main()" class</i><br>
+  &nbsp;&nbsp; <code>org.cougaar.bootstrap.Bootstrapper<code><br>
+</li></p>
+
+  <li><b>From a browser:</b>
+  <p>
+  Run:<br>
+  &nbsp;&nbsp;<code>ant applet</code><br>
+  <p>
+  This will create an "applet" directory with the minimal set of jars required
+  to run the Cougaar Node within your browser:<pre>
+    cougaar.html
+    sys/servlet.jar
+    sys/log4j.jar
+    configs/hello/Hello.xml
+    configs/common/util.xsl
+    configs/common/NodeAgent.xsl
+    configs/common/SimpleAgent.xsl
+    configs/common/make_society.xsl
+    configs/common/society.xsl
+    lib/bootstrap.jar
+    lib/hello.jar
+    lib/core.jar
+    lib/util.jar
+  </pre>
+  <p>
+  Point your browser to:<br>
+  &nbsp;&nbsp;<code>file:///  <i>your_cougaar_path</i>  /hello/applet/cougaar.html</code><br>
+  The applet window should print:<br>
+  &nbsp;&nbsp;<code>Cougaar is Running</code></br>
+  and the browser's Java console should print:<br>
+  &nbsp;&nbsp;<code>[HelloPlugin] - A: Hello, world!</code><br>
+  <p>
+  The "applet" directory can also be copied to any webserver and run by pointing
+  your browser to the remote "http://" url.
+  </li></p>
+
+</ul>
+
+</body>

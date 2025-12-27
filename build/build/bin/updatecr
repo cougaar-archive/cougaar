@@ -1,0 +1,427 @@
+#!/usr/bin/perl
+# -*- Perl -*-
+
+# updatecr reads a list of files from the standard input, updating
+# any copyright notices it finds which conform to a standard format:
+
+# <copyright>
+#  Copyright 1969-2004 BBNT Solutions, LLC
+#  ...
+# </copyright>
+
+# Default behavior is to update a "standard" format copyright notice
+# to include the current year.
+#
+# optionally, also report on files without a standard CR notice and/or
+# add standard CR notices.
+#
+# takes a list of files to check/update
+
+# find . -type f -print | grep -v CVS | ~/updatecr > /tmp/ucr.txt
+
+# {RANGE} is replaced by the actual year or year range.
+# {COMPANY} is replaced by the company found or default_company;
+
+$stdcr = <<EOF;
+ 
+ Copyright {RANGE} {COMPANY}
+ under sponsorship of the Defense Advanced Research Projects
+ Agency (DARPA).
+
+ You can redistribute this software and/or modify it under the
+ terms of the Cougaar Open Source License as published on the
+ Cougaar Open Source Website (www.cougaar.org).
+
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+ "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+ LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+ A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+ OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+ SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+ LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ 
+EOF
+
+@stdlines = split(/\n/,$stdcr);
+
+$tag0 = "<copyright>";
+$tag1 = "</copyright>";
+$crx = "copyright";
+
+# uncomment this line to simulate an update
+#$pretend = 1;
+# uncomment this line to output a diff to cr.patch
+$dopatch = 1;
+
+$bbn_company = "BBNT Solutions, LLC";
+$default_company = $bbn_company;
+
+$tmp = "/tmp/cr.$$";
+$spin = 0;
+
+$total = 0;
+$std = 0;
+$nonstd = 0;
+$missing = 0;
+$added = 0;
+
+($sec,$min,$hour,$mday,$mon,$year,$wday,$yday,$isdst) = localtime(time);
+$yyyy = $year+1900;
+
+#select STDERR; $| - 1;
+#select STDOUT;
+
+# keys
+$pretty{"STD"} = "Standard format notice";
+$pretty{"NON"} = "Nonstandard notice";
+$pretty{"MIS"} = "No recognizable notice";
+
+foreach $k (keys %pretty) {
+  $acc{$k} = 0;			# how many (total) in this category?
+  $mod{$k} = 0;			# how many in this category did we modify/update?
+}
+
+unlink "/tmp/cr.patch" if ($dopatch);
+
+while (<>) {
+  chop;
+  $file = $_;
+  if (/CVS/ ||
+      /\.jar/i ||
+      /\.zip/i ||
+      /\.gif/i ||
+      /\.jpg/i ||
+      /\.cgm/i ||
+      /\.xml/i ||		# some of these actually are ok to do
+      /\.png/i ||
+      /\.tar/i ||
+      /\.gen/i ||
+      /\.doc/i ||
+      /\.index/i ||
+      /\.rmic/i ||
+      /ChangeLog/ ||
+      /CHANGES/ ||
+      /\.exe/i ||
+      /\.dll/i
+     ) {
+    next;
+  }
+  $total++;
+
+  process($file);
+}
+
+print STDERR "Examined $total files\n";
+print STDERR "\ttotal\tignored\tdescription\n";
+foreach $k (sort keys %acc) {
+  my ($t) = $acc{$k};
+  my ($ig) = $t-$mod{$k};
+  my ($p) = $pretty{$k};
+  print STDERR "\t$t\t$ig\t$k: $p\n";
+}
+
+exit(0);
+
+sub process {
+  local($file) = @_;
+  my $state = "UNK";		# unknown
+
+#  $spin = ($spin+1)&3;
+#  my $c = substr '-/|\\',$spin,1;
+#  print STDERR "$c\010";
+  local($found)=0;		# if != 0, copy the file back
+
+  local($parsing)=0;		# if != 0, reading a CR notice
+  local($lead) = "";		# leading text before a CR tag
+  local($trail) = "";		# trailing text after a CR tag
+  local($lq)="";
+  local($tq)="";
+  local($lqn)="";
+  local($tqn)="";
+  local($std)=0;
+  local($nonstd)=0;
+  local($t0) = $yyyy;
+  local($t1) = "";
+
+  open(IN, "<$file");
+  unlink($tmp);
+  open(OUT, ">$tmp");
+  local ($crp) = "";
+  local ($leadline);
+  while (<IN>) {
+    if (!$parsing) {		# not currently parsing a std notice?
+      if (/(.*)$tag0\s*(.*)/i && !/tag0/) { # skip updatecr tag setting itself!
+	$parsing = 1;
+	$lead = $1;
+	$trail = $2;
+	#$lead =~ s/\s*$//;
+	if ($lead =~ /\/\*/) {
+	  $leadline = $lead;
+	  $lead = " *";
+	}
+	$lq = quotemeta $lead;
+	$tq = quotemeta $trail;
+	my($leadn)=$lead;
+	my($trailn)=$trail;
+	$leadn =~ s/\s*$//;
+	$trailn =~ s/^\s*//;
+	$lqn = quotemeta $leadn;
+	$tqn = quotemeta $trailn;
+      } else {
+	if (/$crx/i) {
+	  $nonstd++;
+	}
+	print OUT $_;
+      }
+    } else {			# currently parsing std notice
+      if (/$tag1\s*(.*)/i) {
+	$junk = $1;		# sometimes people stick the */ at the end of the cr notice
+	$junk =~ s/$tq$//;
+	$junk =~ s/\s*$//;
+
+	$std = 1;
+	$parsing = 0;
+	local($rv,$cv)=parse_oldcr($crp);
+	dumpCR(\*OUT, $lead, $trail, $rv, $cv, $leadline, $junk);
+	$found++;
+      } else {
+	chomp;
+	$crp .= " " if ($crp);
+	if (/$lq\s*(.*)\s*/) {
+	  my ($match) = $1;
+	  $match =~ s/$tq$//;
+	  $crp .= $match;
+	} elsif (! /\S/) {
+	  # just be quiet if there is an empty line
+	} else {
+	  if (/$lqn\s*(.*)\s*/) {
+	    my ($match) = $1;
+	    $match =~ s/$tqn$//;
+	    $crp .= $match;
+	  } else {
+	    print STDERR "Warning! Bad oldcr in $file (leader=\"$lq\", trailer=\"$tq\")\n";
+	    $crp .= $_;
+	  }
+	}
+      }
+    }
+  }
+  close(OUT);
+  close(IN);
+
+  local($missing) = (!$std && !$nonstd);
+  local($fixed) =0;
+  if ($missing) {
+    if (addCR($file, $tmp)) {
+      $found = 1;
+    }
+  }
+
+  # copy it back
+  if ($found) {
+    if ($dopatch) {
+      dopatch($file, $tmp);
+    }
+    if (!$pretend) {
+      unlink($file);
+      open(IN, "<$tmp");
+      open(OUT, ">$file");
+      while(<IN>)  {
+	print OUT "$_";
+      }
+      close(OUT);
+      close(IN);
+    }
+    $fixed = 1;
+  }
+
+  #unlink($tmp);
+
+  my $state;
+  if ($std) {
+    $state = "STD";
+  } elsif ($nonstd) {
+    $state = "NON";
+  } else {
+    $state = "MIS";
+  }
+
+  my $m = $fixed;
+  $mod{$state}++ if $m;
+  print "$state $m\t$file\n";
+  $acc{$state}++;
+}
+
+
+sub dopatch {
+  my ($old, $new) = @_;
+
+  open(OUT,">>/tmp/cr.patch");
+  open(DIFF,"diff -u $old $new|");
+  my ($name);
+  while (<DIFF>) {
+    $name = $1 if (/^--- (.*)/);
+    $_ = "+++ $name\n" if (/^\+\+\+ /);
+    print OUT "$_";
+  }
+  close(DIFF);
+  close(OUT);
+}
+
+sub addCR {
+  my ($file,$tmp) = @_;
+
+  my ($ft) = fileType($file);
+  my ($r) = $yyyy;
+  my ($c) = $default_company;
+  if ( $ft eq "java") {
+    open(IN, "<$file");
+    open(OUT,">$tmp");
+    local($rv) = $yyyy;
+    local($cv) = $default_company;
+    print OUT "/*\n";
+    dumpCR(\*OUT, " * ", "", $r, $c);
+    print OUT " */\n";
+    while(<IN>)  {
+      print OUT "$_";
+    }
+    close(IN);
+    close(OUT);
+  } elsif ($ft eq "perl" || $ft eq "sh") {
+    open(IN, "<$file");
+    open(OUT,">$tmp");
+    my ($blind) = 0;
+    while (<IN>) {
+      if (! $blind) {
+	if (! /^\#/) {
+	  $blind = 1;
+	  # insert the CR after any leading comment lines
+	  print OUT "\n";
+	  dumpCR(\*OUT, "# ", "", $r, $c);
+	  print OUT "\n";
+	}
+      }
+      print OUT "$_";
+    }
+    close(IN);
+    close(OUT);
+  } elsif ($ft eq "bat") {
+    open(IN, "<$file");
+    open(OUT,">$tmp");
+    my ($blind) = 0;
+    while (<IN>) {
+      if (! $blind) {
+	if (! /^\@echo/i) {	# skip a leading @echo OFF if there
+	  $blind = 1;
+	  # insert the CR after any leading comment lines
+	  print OUT "\n";
+	  dumpCR(\*OUT, "REM \"", "\"", $r, $c);
+	  print OUT "\n";
+	}
+      }
+      print OUT "$_";
+    }
+    close(IN);
+    close(OUT);
+  }
+  # other recipe detection can go here
+  else {
+    return 0;
+  }
+  return 1;
+}
+
+sub fileType {
+  my ($file) = @_;
+  return "java" if ($file =~ /\.java$/);
+  return "bat" if ($file =~ /\.bat$/);
+  return "perl" if ($file =~ /\.pl$/);
+  return "xml" if ($file =~ /\.xml$/);
+  return "html" if ($file =~ /\.html$/ || $file =~ /\.htm$/);
+  return "sh" if ($file =~ /\.sh$/ || $file =~ /\.csh$/ || $file =~/\.bash$/ );
+
+  # look inside for shell, perl
+  open (P, "<$file");
+  my ($first) = <P>;
+  close (P);
+
+  if ($first =~ /^\#\!([^ ]+)/) {	# unix script of some sort?
+    my ($x) = $1;
+    return "perl" if ($x =~ /perl/);
+    return "sh" if ($x =~ /(tcsh|csh|bash|sh)/); # don't distinguish between shells here
+  }
+  return 0;
+}
+
+
+sub dumpCR {
+  my ($fh, $lead, $trail, $range, $company, $leadline, $junk) = @_;
+  print $fh "$leadline\n" if $leadline;
+  print $fh "$lead$tag0$trail\n";
+  foreach $rl (@stdlines) {
+    my $l = $rl;
+    $l =~ s/\{RANGE\}/$range/;
+    $l =~ s/\{COMPANY\}/$company/;
+    print $fh "$lead$l$trail\n";
+  }
+  print $fh "$lead$tag1$trail$junk\n";
+}
+
+# parse an old conforming copyright notice (without the tags, in one line)
+# and return the range and company extracted, if possible.
+sub parse_oldcr {
+  my ($ocr) = @_;
+# The pattern we are expecting is something like:
+#   Copyright 1997-2001 Defense Advanced Research Projects
+#   Agency (DARPA) and ALPINE (a BBN Technologies (BBN) and
+#   Raytheon Systems Company (RSC) Consortium).
+#   This software to be used only in accordance with the
+#   COUGAAR licence agreement.
+#
+# We'll attempt to extract RANGE = 1997-2001, and we'll assume that if we
+# see ALPINE in the body, we'll switch to use BBNT to cover the
+# shift from Alpine to BBN ownership under Ultra*Log
+  my ($r0, $r1) = (0,0);
+  my ($company);
+  # (?:\s*\([cC]\))
+  if ($ocr=~/copyright\s*([0-9]{4})(\s*-\s*([0-9]{4}))?\s*([^.]*)\s*\./i) {
+    if ($1) {
+      $r0 = $1;
+      $r1 = $3 if ($3);
+    }
+    if ($4) {
+      $company = $4;
+    }
+  } elsif ($ocr=~/copyright\s*([0-9]{4})(\s*-\s*([0-9]{4}))?/i) {
+    if ($1) {
+      $r0 = $1;
+      $r1 = $3 if ($3);
+    }
+  }
+
+  # reformat range
+  my ($range);
+  $r1 = $yyyy;
+  $r0 = $yyyy if ($r0 == 0);
+  if ($r1 == $r0) {
+    $range = $yyyy;
+  } else {
+    $range = "$r0-$r1";
+  }
+
+  #figure out company
+  if ($company) {
+    $company = $1 if ($company=~/(.*) under sponsorship/);
+    $company = $bbn_company if ($company=~/ALPINE/ && $company=~/BBN/);
+    $company = $bbn_company if ($company=~/BBN/);
+    $company = $1 if ($company=~/Defense Advanced Research Projects Agency \(DARPA\) and (.*) This software/);
+  } else {
+    $company = $default_company;
+  }
+
+  return ($range, $company);
+}

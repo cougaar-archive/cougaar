@@ -1,0 +1,180 @@
+<project name="Non-Zen" basedir="." default="dist">
+
+
+   <!-- Temp CIP location to checkout Cougaar -->
+   <property name="git.clone.base" value="../.." />
+   <property name="artifacts.dir" value="tmp" />
+   <property name="zip.dist" value="${artifacts.dir}/cougaar.zip" />
+   <property name="md5.dist" value="${artifacts.dir}/md5sums.txt" />
+   <property name="sha512.dist" value="${artifacts.dir}/sha512sums.txt" />
+   <property name="tutorials.zip.dist" value="${artifacts.dir}/tutorials.zip" />
+   <property name="dist.dir" value="${artifacts.dir}/cougaar/cougaar"/>
+   <property name="tutorials.dist.dir" value="${artifacts.dir}/tutorials/tutorials"/>
+   <property name="cougaar.install.version" value="HEAD"/>
+   <property name="projects" value="util/bootstrap,util/util,core/core,core/cougaar,mts/mtsstd,mts/mtslinks,planning/planning,qos/profile,qos/qrs,qos/qos,webserver/webserver,webserver/webmicro,webserver/webtomcat" />
+   <!-- src.dirs is used as the input directories for generating javadocs.  It equals the expansion of "${projects}/src" -->
+   <property name="src.dirs" value="core/core/src,mts/mtslinks/src,mts/mtsstd/src,planning/planning/src,qos/profile/src,qos/qos/src,qos/qrs/src,util/bootstrap/src,util/util/src,webserver/webmicro/src,webserver/webserver/src,webserver/webtomcat/src" />
+   <property name="tutorials.projects" value="hello,ping,mesh,community,mandelbrot" />
+   <property name="javadoc.dest" value="${artifacts.dir}/javadoc/javadoc" />
+   <property name="javadoc.zip" value="${artifacts.dir}/cougaar-api.zip" />
+
+
+   <!-- define ant-contrib extenstions to ANT. Needed because Ant 1.6 does not have For loops-->
+   <taskdef resource="net/sf/antcontrib/antlib.xml">
+      <classpath>
+         <pathelement location="${git.clone.base}/build/build/data/ant-contrib-1.0b3.jar" />
+      </classpath>
+   </taskdef>
+
+   <target name="build.jars">
+      <foreach target="project.build" param="project" list="${projects}"/>
+   </target>
+
+   <target name="project.build">
+   	 <property name="TARGETBASE" value="${basedir}/${dist.dir}" />
+      <echo message="Building ${git.clone.base}/${project}/build.xml"/>
+      <ant antfile="build.xml" target="jar.build" dir="${git.clone.base}/${project}"/>
+      <echo message="Copying ${git.clone.base}/${project} jar to ${dist.dir}/lib"/>
+      <copy todir="${dist.dir}/lib" flatten="true" overwrite="true" preservelastmodified="true">
+         <fileset dir="${git.clone.base}/${project}/${artifacts.dir}" includes="*.jar" />
+      </copy>
+   </target>
+
+   <target name="tutorials" depends="build.jars">
+      <delete dir="${tutorials.dist.dir}"/>
+      <foreach target="tutorials.project.build" param="project" list="${tutorials.projects}"/>
+      <foreach target="tutorials.copy" param="project" list="${tutorials.projects}"/>
+      <zip destfile="${tutorials.zip.dist}" basedir="${tutorials.dist.dir}/.." />
+   </target>
+
+   <target name="tutorials.project.build">
+   	 <property name="TARGETBASE" value="${basedir}/${tutorials.dist.dir}" />
+      <echo message="Building ${git.clone.base}/tutorials/${project}/build.xml"/>
+      <ant antfile="build.xml" target="jar" dir="${git.clone.base}/tutorials/${project}"/>
+   </target>
+   
+   <target name="tutorials.copy">
+     <copy todir="${tutorials.dist.dir}/${project}" overwrite="true">
+       <fileset dir="${git.clone.base}/tutorials/${project}" includes=".classpath,.project,build.xml,src/**,doc/**,configs/**,eclipse/**,run/**,lib/**,.settings/**"/>
+     </copy>
+   	 <replace dir="${git.clone.base}/tutorials/${project}/eclipse"
+   	     token="/bootstrap/src/org/cougaar/bootstrap/Bootstrapper.java" value="/Cougaar/lib/bootstrap.jar" />
+   </target>
+
+   <target name="copy.sys.jars">
+      <copy todir="${dist.dir}/sys" flatten="true"  overwrite="true" preservelastmodified="true">
+         <fileset dir="${git.clone.base}/core/jars/lib" includes="log4j.jar, servlet.jar, tomcat_40.jar, jms-1.1.jar, smack.jar, tools.jar"/>
+      </copy>
+   </target>
+
+
+   <target name="copy.clib" description="Copy trimmed files from CIP to appropriate locations" >
+      <property name="project" value="/build/build" />
+      <ant target="project.build" />
+      <copy todir="${dist.dir}/clib" flatten="true"  overwrite="true" preservelastmodified="true">
+         <fileset dir="${git.clone.base}/build/build/tmp" includes="build.jar"/>
+      </copy>
+   </target>
+
+   <target name="copy.tomcat">
+      <copy todir="${dist.dir}/webtomcat" flatten="false"  overwrite="true" preservelastmodified="true">
+         <fileset dir="${git.clone.base}/webserver/webtomcat" includes=
+            "data/conf/modules.xml,
+          		 data/conf/server.xml,
+          		 data/conf/tomcat-users.xml,
+         		  data/webapps/ROOT/WEB-INF/server-config.wsdd,
+          		 data/webapps/ROOT/WEB-INF/web.xml,
+          		 data/work/README"/>
+      </copy>
+   </target>
+
+   <target name="copy.ant.helpers">
+      <copy todir="${dist.dir}/build/data" flatten="false" overwrite="true" preservelastmodified="true">
+         <fileset dir="${git.clone.base}/build/build/data" includes="ant-contrib-1.0b3.jar,cougaar-app-project-import.xml"/>
+      </copy>
+   </target>
+
+	<!--TODO Note that ZIP target does not preserve file permission -->
+   <target name="copy.bin">
+      <copy todir="${dist.dir}/bin" flatten="false" overwrite="true" preservelastmodified="true">
+         <fileset dir="${git.clone.base}/util/base/bin" includes="cougaar, cougaar.bat"/>
+      </copy>
+   	<chmod file="${dist.dir}/bin/cougaar" perm="755"/>
+   </target>
+
+   <target name="copy.eclipse">
+      <copy todir="${dist.dir}" flatten="false" overwrite="true" preservelastmodified="true">
+         <fileset dir="eclipse" includes=".project, .classpath"/>
+      </copy>
+    <copy todir="${dist.dir}/eclipse" flatten="false" overwrite="true" preservelastmodified="true">
+       <fileset dir="eclipse" includes="CougaarBBNProjectSet.psf,CougaarOrgProjectSet.psf"/>
+    </copy>
+   </target>
+
+	<!--TODO Note that ZIP target does not preserve file permission -->
+   <target name="dist" depends="clean,copy.sys.jars,build.jars,copy.clib,copy.bin,copy.tomcat,copy.ant.helpers,copy.eclipse,tutorials,javadoc.zip">
+      <zip destfile="${zip.dist}" basedir="${dist.dir}/.." />
+   	  <antcall target="md5"/>
+   	  <antcall target="sha512"/>
+      <copy file="README.txt" todir="${artifacts.dir}" />
+   </target>
+	
+	<target name="md5">
+		<checksum file="${zip.dist}" property="DIST_MD5" />
+		<checksum file="${javadoc.zip}" property="JAVADOC_MD5" />
+		<checksum file="${tutorials.zip.dist}" property="TUTORIALS_MD5" />
+		<echo file="${md5.dist}" message="The md5 for cougaar.zip is ${DIST_MD5}${line.separator}"/>
+		<echo file="${md5.dist}" append="true" message="The md5 for cougaar-api.zip is ${JAVADOC_MD5}${line.separator}"/>
+		<echo file="${md5.dist}" append="true" message="The md5 for tutorials.zip is ${TUTORIALS_MD5}${line.separator}"/>
+	</target>
+
+	<target name="sha512">
+		<checksum algorithm="SHA-512" file="${zip.dist}" property="DIST_SHA512" />
+		<checksum algorithm="SHA-512" file="${javadoc.zip}" property="JAVADOC_SHA512" />
+		<checksum algorithm="SHA-512" file="${tutorials.zip.dist}" property="TUTORIALS_SHA512" />
+		<echo file="${sha512.dist}" message="The sha512 for cougaar.zip is ${DIST_SHA512}${line.separator}"/>
+		<echo file="${sha512.dist}" append="true" message="The sha512 for cougaar-api.zip is ${JAVADOC_SHA512}${line.separator}"/>
+		<echo file="${sha512.dist}" append="true" message="The sha512 for tutorials.zip is ${TUTORIALS_SHA512}${line.separator}"/>
+	</target>
+
+   <target name="clean">
+      <delete dir="${artifacts.dir}"/>
+   </target>
+
+   <target name="javadoc" depends="clean,build.jars,copy.clib">
+      
+      <!-- Source path for compiling the javadoc files -->
+      <path id="javadoc.sourcepath">
+        <dirset dir="${git.clone.base}" includes="${src.dirs}" />
+      </path>
+      
+      <!-- Class path for compiling the javadoc files, needed for jclass etc -->
+      <path id="javadoc.classpath">
+        <fileset dir="${git.clone.base}">
+          <include name="**/*.jar"/>
+        </fileset>
+      </path>
+
+      <javadoc packagenames="org.cougaar.*"
+                sourcepathref="javadoc.sourcepath"
+                classpathref="javadoc.classpath"
+                destdir="${javadoc.dest}"
+                failonerror="false"
+                maxmemory="1024m"
+                author="false"
+                version="true"
+                use="true"
+                private="false"
+                windowtitle="Full Cougaar API"
+			    Header="Cougaar 12.7"
+			    Footer="Copyright 2012 by Raytheon BBN Technologies"
+			    breakiterator="true"
+                doctitle="&lt;h1&gt;Cougaar&lt;/h1&gt;">
+      </javadoc>
+   </target>
+   
+   <target name="javadoc.zip" depends="javadoc">
+         <zip destfile="${javadoc.zip}" basedir="${javadoc.dest}/.." />
+
+   </target>
+</project>

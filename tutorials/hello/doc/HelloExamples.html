@@ -1,0 +1,344 @@
+<html>
+<head><title>Cougaar "Hello" Examples</title></head>
+<body>
+<h1>Cougaar "Hello" Examples</h1>
+<p>
+This module contains several examples that show various ways of running the Hello World tutorials.
+<p>
+This module assumes that you have read the Hello World <a href="README.html">README </a>
+and have successfully set up and run the demo. All examples are expected to be run in eclipse,
+but they can also be run <!-- as ant targets or --> from the command line.
+The following of the following sections describes how to run each example and how to interpret
+the output.
+<p>
+<h2>Index:</h2>
+<ul>
+  <li><a href="#world">Hello World</a> -
+  Verifies that the installation is correct</li>
+  <li><a href="#logging">Hello Logging</a> -
+  Demonstrates how to control the logging levels</li>
+  <li><a href="#lifecycle">Hello Life Cycle</a> -
+  Prints out additional logging information telling what is happening
+  to the agent as it progresses through its life</li>
+  <li><a href="#pubsub">Hello Publication / Subscription</a> -
+  Illustrates how to read and write to the blackboard</li>
+  <li><a href="#classic">Hello Classic Subscriptions</a> -
+  Illustrates how to read and write to the blackboard the old way</li>
+  <li><a href="#query">Hello Query</a> -
+  Illustrates how to query the blackboard</li>
+  <li><a href="#timer">Hello Timer</a> -
+  Shows how to use the blackboard for time-based notifications</li>
+  <li><a href="#service">Hello Service</a> -
+  Shows how external events can trigger changes to the blackboard</li>
+  <li><a href="#debug">Hello Debug</a> -
+  Illustrates how to run in debug mode</li>
+</ul>
+
+<h2>Hello World:<a name="world"></a></h2>
+
+<ul>  
+  <li>The source code:<br>
+  <a href="../src/org/cougaar/demo/hello/HelloWorldPlugin.java">
+  src/org/cougaar/demo/hello/HelloPlugin.java</a>
+  </li><p>
+  
+  <li>The society configuration file:<br>
+  <a href="../configs/HelloWorldSociety.xml">configs/HelloWorldSociety.xml</a>
+  </li><p>
+
+  
+  <li>Eclipse run command:
+ <code><pre>
+ helloWorld
+ </pre></code>
+  </li><p>
+<!--
+  <li>The Ant script target:
+ <code><pre>
+ ant helloWorld
+ </pre></code>
+  </li><p>
+ --> 
+  <li>Unix command line (bash):
+  <code><pre>
+  cd [HelloProjectDirectory]
+  export COUGAAR_INSTALL_PATH=[`pwd`/../.. or CougaarTopLevelDirectory]/cougaar
+  export CIP=$COUGAAR_INSTALL_PATH
+  export COUGAAR_SOCIETY_PATH=`pwd`
+  export COUGAAR_RUNTIME_PATH=`pwd`/run
+  cd $COUGAAR_RUNTIME_PATH
+  $CIP/bin/cougaar --runtime SingleNodeRuntime.xml --society ../configs/HelloWorldSociety.xml 
+  </pre></code>
+  </li><p>
+  
+</ul>
+<p>
+
+<h2>Hello Logging:<a name="logging"></a></h2>
+
+<ul>  
+  <li>The source code:<br>
+  <a href="../src/org/cougaar/demo/hello/HelloLoggingPlugin.java">
+  src/org/cougaar/demo/hello/HelloPLogginglugin.java</a>
+  </li><p>
+  
+  <li>The society configuration file:<br>
+  <a href="../configs/HelloLoggingSociety.xml">configs/HelloLoggingSociety.xml</a>
+  </li><p>
+
+
+  <li>Eclipse run command:
+ <code><pre>
+ helloLogging
+ </pre></code>
+  </li><p>
+<!--
+  <li>The Ant script target:
+ <code><pre>
+ ant helloLogging
+ </pre></code>
+  </li><p>
+-->  
+  <li>Unix command line (bash):
+  <code><pre>
+  $CIP/bin/cougaar --runtime SingleNodeRuntime.xml --society ../configs/HelloLoggingSociety.xml 
+  </pre></code>
+  </li><p>
+  
+</ul>
+<p>
+<h2>Hello Life Cycle<a name="lifecycle"></a></h2>
+
+<ul>  
+  <li>The source code:<br>
+  <a href="../src/org/cougaar/demo/hello/HelloLifeCyclePlugin.java">
+  src/org/cougaar/demo/hello/LifeCyclePlugin.java</a>
+  </li><p>
+  
+  <li>The society configuration file:<br>
+  <a href="../configs/HelloLifeCycleSociety.xml">configs/HelloLifeCycleSociety.xml</a>
+  </li><p>
+
+  
+  <li>Eclipse run command:
+ <code><pre>
+ helloLifeCycle
+ </pre></code>
+  </li><p>
+<!--
+  <li>The Ant script target:
+ <code><pre>
+ ant helloLifeCycle
+ </pre></code>
+  </li><p>
+-->  
+  <li>Unix command line (bash):
+  <code><pre>
+  $CIP/bin/cougaar --runtime SingleNodeRuntime.xml --society ../configs/HelloLifeCycleSociety.xml 
+  </pre></code>
+  </li><p>
+ </ul>  
+ <p>
+ 
+<h2>Hello Publication Subscribe:<a name="pubsub"></a></h2>
+
+<ul>  
+  <li>The source code:<br>
+  <a href="../src/org/cougaar/demo/hello/HelloPublishAddPlugin.java">
+  src/org/cougaar/demo/hello/PublishAddPlugin.java</a>
+  <br>
+  <a href="../src/org/cougaar/demo/hello/HelloSubscribePlugin.java">
+  src/org/cougaar/demo/hello/HelloSubscribePlugin.java</a>
+  
+  </li><p>
+  
+  <li>The society configuration file:<br>
+  <a href="../configs/HelloPublishSubscribeSociety.xml">configs/HelloPublishSubscribeSociety.xml</a>
+  </li><p>
+
+  
+  <li>Eclipse run command:
+ <code><pre>
+ helloPubSub
+ </pre></code>
+  </li><p>
+<!--
+  <li>The Ant script target:
+ <code><pre>
+ ant helloPubSub
+ </pre></code>
+  </li><p>
+-->  
+  <li>Unix command line (bash):
+  <code><pre>
+  $CIP/bin/cougaar --runtime SingleNodeRuntime.xml --society ../configs/HelloPublishSubscribeSociety.xml 
+  </pre></code>
+  </li><p>
+</ul>
+<p>
+
+<h2>Hello Classic Subscriptions:<a name="classic"></a></h2>
+
+<ul>  
+  <li>The source code:<br>
+  <a href="../src/org/cougaar/demo/hello/HelloClassicSubscribePlugin.java">
+  src/org/cougaar/demo/hello/HelloPlugin.java</a>
+  </li><p>
+  
+  <li>The society configuration file:<br>
+  <a href="../configs/HelloClassicSubscribeSociety.xml">configs/HelloClassicSubscribeSociety.xml</a>
+  </li><p>
+
+  
+  <li>Eclipse run command:
+ <code><pre>
+ helloPubSub-classic
+ </pre></code>
+  </li><p>
+<!--
+  <li>The Ant script target:
+ <code><pre>
+ ant helloPubSub-classic
+ </pre></code>
+  </li><p>
+-->  
+  <li>Unix command line (bash):
+  <code><pre>
+  $CIP/bin/cougaar --runtime SingleNodeRuntime.xml --society ../configs/HelloClassicPublishSubscribeSociety.xml 
+  </pre></code>
+  </li><p>
+  
+</ul>
+<p>
+
+<h2>Hello Query:<a name="query"></a></h2>
+
+<ul>  
+  <li>The source code:<br>
+  <a href="../src/org/cougaar/demo/hello/HelloQueryPlugin.java">
+  src/org/cougaar/demo/hello/HelloPlugin.java</a>
+  </li><p>
+  
+  <li>The society configuration file:<br>
+  <a href="../configs/HelloQuerySociety.xml">configs/HelloQuerySociety.xml</a>
+  </li><p>
+
+  
+  <li>Eclipse run command:
+ <code><pre>
+ helloQuery
+ </pre></code>
+  </li><p>
+<!--
+  <li>The Ant script target:
+ <code><pre>
+ ant helloQuery
+ </pre></code>
+  </li><p>
+-->  
+  <li>Unix command line (bash):
+  <code><pre>
+   $CIP/bin/cougaar --runtime SingleNodeRuntime.xml --society ../configs/HelloQuerySociety.xml 
+  </pre></code>
+  </li><p>
+</ul>
+<p>
+
+<h2>Hello Timer:<a name="timer"></a></h2>
+
+<ul>  
+  <li>The source code:<br>
+  <a href="../src/org/cougaar/demo/hello/HelloTimerPlugin.java">
+  src/org/cougaar/demo/hello/HelloPlugin.java</a>
+  </li><p>
+  
+  <li>The society configuration file:<br>
+  <a href="../configs/HelloTimerSociety.xml">configs/HelloTimerSociety.xml</a>
+  </li><p>
+
+  
+  <li>Eclipse run command:
+ <code><pre>
+ helloTimer
+ </pre></code>
+  </li><p>
+<!--
+  <li>The Ant script target:
+ <code><pre>
+ ant helloTimer
+ </pre></code>
+  </li><p>
+-->  
+  <li>Unix command line (bash):
+  <code><pre>
+  $CIP/bin/cougaar --runtime SingleNodeRuntime.xml --society ../configs/HelloTimerSociety.xml 
+  </pre></code>
+  </li><p>
+</ul>
+<p>
+  
+<h2>Hello Service:<a name="service"></a></h2>
+
+<ul>  
+  <li>The source code:<br>
+  <a href="../src/org/cougaar/demo/hello/HelloServicePlugin.java">
+  src/org/cougaar/demo/hello/HelloPlugin.java</a>
+  </li><p>
+  
+  <li>The society configuration file:<br>
+  <a href="../configs/HelloServiceSociety.xml">configs/HelloServiceSociety.xml</a>
+  </li><p>
+
+  
+  <li>Eclipse run command:
+ <code><pre>
+ helloService
+ </pre></code>
+  </li><p>
+<!--
+  <li>The Ant script target:
+ <code><pre>
+ ant helloService
+ </pre></code>
+  </li><p>
+-->  
+  <li>Unix command line (bash):
+  <code><pre>
+  $CIP/bin/cougaar --runtime SingleNodeRuntime.xml --society ../configs/HelloServiceSociety.xml 
+  </pre></code>
+  </li><p>
+</ul>
+<p>
+
+<h2>Hello Debug:<a name="debug"></a></h2>
+<p>
+<p>
+
+<ul>  
+   
+  <li>The Runtime configuration file:<br>
+  <a href="../run/SingleDebugRuntime.xml">run/SingleDebugRuntime.xml</a>
+  </li><p>
+
+  <li>Eclipse run command:
+ <code><pre>
+ helloDebug
+ </pre></code>
+  </li><p>
+<!--
+  <li>The Ant script target:
+ <code><pre>
+ ant helloDebug
+ </pre></code>
+  </li><p>
+-->  
+  <li>Unix command line (bash):
+  <code><pre>
+  $CIP/bin/cougaar --runtime SingleDebugRuntime.xml --society ../configs/HelloQuerySociety.xml 
+  </pre></code>
+  </li><p>
+
+</ul>
+<p>
+
+</body>
